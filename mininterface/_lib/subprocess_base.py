@@ -11,6 +11,7 @@ import pickle
 import struct
 import subprocess
 import sys
+from contextlib import ExitStack
 from typing import Any, NoReturn
 
 from .auxiliary import flatten
@@ -57,6 +58,28 @@ def _child_can_rebuild(obj) -> bool:
     except Exception:
         return False
     return True
+
+
+def _spawn_child(template: str, read_fd: int, write_fd: int) -> subprocess.Popen:
+    if sys.platform != "win32":
+        cmd = template.format(read_fd=read_fd, write_fd=write_fd)
+        return subprocess.Popen([sys.executable, "-c", cmd], pass_fds=(read_fd, write_fd))
+
+    import msvcrt
+
+    # Windows inherits OS handles. Rebuild binary CRT descriptors in the child.
+    reader, writer = map(msvcrt.get_osfhandle, (read_fd, write_fd))
+    startup = subprocess.STARTUPINFO()
+    startup.lpAttributeList = {"handle_list": [reader, writer]}
+    cmd = "import msvcrt, os\n" + template.format(
+        read_fd=f"msvcrt.open_osfhandle({reader}, os.O_RDONLY | os.O_BINARY)",
+        write_fd=f"msvcrt.open_osfhandle({writer}, os.O_WRONLY | os.O_BINARY)",
+    )
+    with ExitStack() as restore:
+        for handle in (reader, writer):
+            os.set_handle_inheritable(handle, True)
+            restore.callback(os.set_handle_inheritable, handle, False)
+        return subprocess.Popen([sys.executable, "-c", cmd], startupinfo=startup, close_fds=True)
 
 
 class SubprocessAdaptorBase(BackendAdaptor):
@@ -106,17 +129,17 @@ class SubprocessAdaptorBase(BackendAdaptor):
         """Spawn the child subprocess if it is not running yet."""
         spawned = False
         if self._process is None or self._process.poll() is not None:
-            cmd_r, cmd_w = os.pipe()
-            res_r, res_w = os.pipe()
-
-            self._process = subprocess.Popen(
-                [sys.executable, "-c",
-                 self._CHILD_CMD.format(read_fd=cmd_r, write_fd=res_w)],
-                pass_fds=(cmd_r, res_w),
-            )
-
-            os.close(cmd_r)
-            os.close(res_w)
+            if self._process is not None:
+                self._destroy()
+            with ExitStack() as parent, ExitStack() as child:
+                cmd_r, cmd_w = os.pipe()
+                child.callback(os.close, cmd_r)
+                parent.callback(os.close, cmd_w)
+                res_r, res_w = os.pipe()
+                parent.callback(os.close, res_r)
+                child.callback(os.close, res_w)
+                self._process = _spawn_child(self._CHILD_CMD, cmd_r, res_w)
+                parent.pop_all()
             self._write_fd = cmd_w
             self._read_fd = res_r
             spawned = True

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* Restore Windows support for Tk and Textual subprocesses and use the plain text menu on Windows.
+
 ## 1.4.0 (2026-06-30)
 * feat: [`mininterface.dialogs`](Dialogs.md#without-run-the-dialogs-shortcut) — static `ask`/`confirm`/`select`/`alert`/`form` without `run()`
 * feat (text): windows support on TextInterface

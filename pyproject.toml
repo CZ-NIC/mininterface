@@ -14,7 +14,7 @@ readme = "README.md"
 [tool.poetry.dependencies]
 # Minimal requirements (dialogs with partial .form support (m.form(dict) or m.form(dataclass_instance))
 python = "^3.10"
-simple_term_menu = "*"
+simple_term_menu = { version = "*", markers = "sys_platform != 'win32'" }
 annotated-types = "*"
 # Basic requirements (CLI and full .form support (m.form(dataclass_class))
 tyro = { version = "^1.0.14", optional = true }
