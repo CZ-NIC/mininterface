@@ -75,11 +75,20 @@ def _spawn_child(template: str, read_fd: int, write_fd: int) -> subprocess.Popen
         read_fd=f"msvcrt.open_osfhandle({reader}, os.O_RDONLY | os.O_BINARY)",
         write_fd=f"msvcrt.open_osfhandle({writer}, os.O_WRONLY | os.O_BINARY)",
     )
+    # handle_list restricts inheritance to the listed handles only. Without explicit
+    # std handles, a parent stdout/stderr redirected to a file or pipe would not reach
+    # the child (its tracebacks would be lost). Passing stderr makes Popen add all three
+    # std handles (stdin/stdout from GetStdHandle) to the list itself.
+    try:
+        msvcrt.get_osfhandle(2)
+        stderr = 2
+    except OSError:  # no console / pythonw
+        stderr = subprocess.DEVNULL
     with ExitStack() as restore:
         for handle in (reader, writer):
             os.set_handle_inheritable(handle, True)
             restore.callback(os.set_handle_inheritable, handle, False)
-        return subprocess.Popen([sys.executable, "-c", cmd], startupinfo=startup, close_fds=True)
+        return subprocess.Popen([sys.executable, "-c", cmd], startupinfo=startup, close_fds=True, stderr=stderr)
 
 
 class SubprocessAdaptorBase(BackendAdaptor):

@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
-* Restore Windows support for Tk and Textual subprocesses and use the plain text menu on Windows.
+## 1.4.1 (2026-12-17)
+* fix: Windows support for the GUI (Tk) and TUI (Textual) interfaces, broken since 1.3.0; the text interface uses a plain menu on Windows
+* enh (config): a malformed YAML config file is reported with a clean error naming the file and the position
 
 ## 1.4.0 (2026-06-30)
 * feat: [`mininterface.dialogs`](Dialogs.md#without-run-the-dialogs-shortcut) — static `ask`/`confirm`/`select`/`alert`/`form` without `run()`

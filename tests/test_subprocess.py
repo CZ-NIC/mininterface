@@ -60,6 +60,34 @@ while (msg := read_msg(reader))[0] != IpcCommand.SHUTDOWN:
             adaptor._destroy()
             self.assertEqual(process.returncode, 0)
 
+    def test_child_inherits_redirected_stderr(self):
+        """A child's traceback must reach the parent's stderr even when it is
+        redirected to a pipe/file (Windows handle_list used to drop it)."""
+        import subprocess
+        import textwrap
+
+        script = textwrap.dedent('''
+            from mininterface import Mininterface
+            from mininterface._lib.subprocess_base import SubprocessAdaptorBase
+
+            class StderrAdaptor(SubprocessAdaptorBase):
+                _CHILD_CMD = """
+            import sys
+            from mininterface._lib.subprocess_child_base import read_msg
+            read_msg({read_fd})
+            sys.stderr.write("child-marker")
+            """
+                def widgetize(self, tag):
+                    pass
+
+            adaptor = StderrAdaptor(Mininterface(), None)
+            adaptor._ensure_process()
+            adaptor._process.wait(10)
+        ''')
+        out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                             timeout=30, cwd=Path(__file__).parent.parent)
+        self.assertIn("child-marker", out.stderr)
+
 
 class Action(Enum):
     NOTIFY = "notify-send"
