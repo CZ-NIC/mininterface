@@ -1,3 +1,4 @@
+import sys
 from dataclasses import dataclass
 from os import environ
 from pathlib import Path
@@ -161,7 +162,20 @@ class Web(Command):
         WebInterface(cmd=self.cmd, port=self.port)
 
 
+def _utf8_stdout():
+    """The dialog result is printed for the calling script. A redirected stdout
+    on Windows uses the ANSI code page (cp1252), which cannot hold ex. 'č' -> UnicodeEncodeError.
+    Write UTF-8 instead (the default since Python 3.15 anyway)."""
+    out = sys.stdout
+    try:
+        if not out.isatty() and out.encoding.replace("-", "").lower() != "utf8":
+            out.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError, OSError):
+        pass
+
+
 def main():
+    _utf8_stdout()
     with run(
         [Alert, Ask, Confirm, Select, Integrate, Showcase, Web],
         prog="Mininterface",

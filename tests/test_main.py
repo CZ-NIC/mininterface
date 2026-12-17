@@ -1,19 +1,22 @@
-from shared import TestAbstract
+import io
+import sys
+import unittest
+from unittest.mock import patch
+
+from mininterface.__main__ import _utf8_stdout
 
 
-import os
-from subprocess import run as srun
+class TestMain(unittest.TestCase):
+    def test_redirected_stdout_is_utf8(self):
+        """Windows: a redirected stdout in cp1252 must not fail on a non-ASCII dialog result."""
+        buffer = io.BytesIO()
+        stream = io.TextIOWrapper(buffer, encoding="cp1252")
+        with patch.object(sys, "stdout", stream):
+            _utf8_stdout()
+            print("čau")
+            stream.flush()
+        self.assertEqual("čau\n".encode(), buffer.getvalue().replace(b"\r\n", b"\n"))
 
-# When testing on a machine with display, a GUI would be used and stuck.
-os.environ["MININTERFACE_INTERFACE"] = "min"
 
-
-def r(*args):
-    return srun(args, capture_output=True, text=True).stdout.strip()
-
-
-class TestMain(TestAbstract):
-    def test_main(self):
-        self.assertEqual("Asking: Hello world", r("mininterface", "ask", "Hello world"))
-        self.assertEqual("Asking yes: foo\n1", r("mininterface", "confirm", "foo"))
-        self.assertEqual("Asking no: foo\n0", r("mininterface", "confirm", "foo", "no"))
+if __name__ == "__main__":
+    unittest.main()

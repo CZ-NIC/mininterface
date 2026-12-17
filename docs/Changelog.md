@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
+
 ## 1.4.1 (2026-12-17)
 * fix: Windows support for the GUI (Tk) and TUI (Textual) interfaces, broken since 1.3.0; the text interface uses a plain menu on Windows
 * enh (config): a malformed YAML config file is reported with a clean error naming the file and the position
