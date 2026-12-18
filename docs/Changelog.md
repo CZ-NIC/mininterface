@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
 
 ## 1.4.1 (2026-12-17)

@@ -9,7 +9,7 @@ from .run import run
 
 from ..tag.select_tag import SelectTag
 
-from ..exceptions import ValidationFail
+from ..exceptions import Cancelled, ValidationFail
 from ..cli import Command, SubcommandPlaceholder
 from ..tag.secret_tag import SecretTag
 
@@ -90,6 +90,39 @@ class Env:
     """ Choose values """
 
 
+def dialog_tour(**kw):
+    """Open every dialog one after another in a single window."""
+    with run(title="Showcase", **kw) as m:
+        try:
+            m.alert("Welcome to the mininterface showcase!")
+            name = m.ask("What's your name?")
+            likes = m.confirm("Do you like it so far?")
+            capital = m.select(["Berlin", "Paris", "Rome"], "Quiz: what is the capital of France?")
+            details = m.form(
+                {
+                    "Lucky number": 7,
+                    "Favourite colour": SelectTag("blue", options=["red", "green", "blue"]),
+                    "Subscribe to the newsletter": False,
+                },
+                "A few more details",
+            )
+        except Cancelled:
+            print("Tour cancelled")
+            return
+        try:
+            m.alert(
+                f"Thanks, {name or 'stranger'}!\n"
+                f"You {'like' if likes else 'do not like'} it so far.\n"
+                f"Quiz: {capital} is {'right' if capital == 'Paris' else 'wrong, it is Paris'}.\n"
+                + "\n".join(
+                    f"{label}: {('yes' if value else 'no') if isinstance(value, bool) else value}"
+                    for label, value in details.items()
+                )
+            )
+        except Cancelled:  # Esc on the summary just closes it
+            pass
+
+
 def showcase(case: int):
     kw = {"args": []}
     if case == 1:
@@ -97,5 +130,7 @@ def showcase(case: int):
         print("Output", m.env)
     elif case == 2:
         m = run([Subcommand1, Subcommand2, SubcommandPlaceholder], **kw)
+    elif case == 3:
+        dialog_tour(**kw)
     else:
         print("Unknown showcase")
