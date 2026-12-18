@@ -13,11 +13,12 @@ except ImportError:
     raise DependencyRequired("basic")
 
 from ..exceptions import Cancelled, InterfaceNotAvailable
+from .._lib.auxiliary import flatten
 from .._lib.form_dict import TagDict, tagdict_to_widgetdict
 from .._mininterface.adaptor import BackendAdaptor
 from .._mininterface.mixin import RichUiAdaptor
 from ..settings import GuiSettings
-from ..tag import Tag
+from ..tag import SelectTag, Tag
 from .facet import TkFacet
 from .utils import recursive_set_focus, replace_widgets
 from .timeout import TkTimeout
@@ -120,12 +121,21 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         if title:
             self.facet.set_title(title)
 
+        # Hide the default Ok button for a lone single-choice SelectTag (Enter still submits).
+        tags = list(flatten(form))
+        hide_submit = (
+            submit is True
+            and len(tags) == 1
+            and isinstance(tags[0], SelectTag)
+            and not tags[0].multiple
+        )
+
         self.form = Form(
             self.frame,
             name_form="",
             form_dict=tagdict_to_widgetdict(form, self.widgetize),
             name_button=submit if isinstance(submit, str) else "Ok",
-            button_command=self._ok if submit else None,
+            button_command=self._ok if submit and not hide_submit else None,
         )
         self.form.pack()
 
@@ -134,13 +144,13 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
 
         # Set the submit and exit settings
         if self.form.button:
-            tip, keysym = ("Enter", "<Return>")
-            ToolTip(self.form.button, msg=tip)  # NOTE is not destroyed in _clear
-            self._bind_event(keysym, self._ok)
+            ToolTip(self.form.button, msg="Enter")  # NOTE is not destroyed in _clear
 
             # submit button styling
             # self.form.button.grid_configure(sticky="", pady=15)
             # self.form.button.config(width=15)
+        if submit:
+            self._bind_event("<Return>", self._ok)
 
         # focus the first element and run
         recursive_set_focus(self.form)

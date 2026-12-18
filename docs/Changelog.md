@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* enh (gui): hide the submit button when a single-choice `SelectTag` is the only element in the form
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
 
 ## 1.4.1 (2026-12-17)
