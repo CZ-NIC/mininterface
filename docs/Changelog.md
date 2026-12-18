@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* feat: `facet.set_icon(path)` sets the GUI window icon (PNG/GIF); other interfaces ignore it, a missing file raises `FileNotFoundError` everywhere
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
 
 ## 1.4.1 (2026-12-17)

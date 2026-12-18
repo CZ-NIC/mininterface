@@ -304,6 +304,7 @@ def _make_child_adaptor_class():
                 # The user's settings arrive before the first form; apply them to
                 # this adaptor (created with defaults) so widget building matches.
                 'SETTINGS': lambda settings: setattr(self, 'settings', settings),
+                'SET_ICON': lambda path: self.after(0, self.facet.set_icon, path),
                 'FORM': self._handle_form,
                 'BUTTONS': self._handle_buttons,
                 'on_eof': lambda: self.after(0, self.destroy),

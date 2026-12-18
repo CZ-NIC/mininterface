@@ -841,6 +841,46 @@ class TestWorkerLoopDispatch(_AdaptorHarness):
                        handlers={'CLEAR_OUTPUT': lambda: cleared.append(True), 'on_eof': lambda: None})
         self.assertEqual([True], cleared)
 
+    def test_set_icon_reaches_the_handler(self):
+        from mininterface._lib.ipc_command import IpcCommand
+        got = []
+        self._run_loop((IpcCommand.SET_ICON, "/tmp/icon.png"),
+                       handlers={'SET_ICON': got.append, 'on_eof': lambda: None})
+        self.assertEqual(["/tmp/icon.png"], got)
+
+    def test_set_icon_ignored_without_handler(self):
+        # The Textual child has no window icon: SET_ICON must not crash it.
+        from mininterface._lib.ipc_command import IpcCommand
+        self._run_loop((IpcCommand.SET_ICON, "/tmp/icon.png"),
+                       handlers={'on_eof': lambda: None})
+
+    def test_parent_set_icon_sends_absolute_path(self):
+        import tempfile
+        from types import SimpleNamespace
+        from mininterface._lib.ipc_command import IpcCommand
+        from mininterface._tk_interface.subprocess_adaptor import _SubprocessTkFacet
+
+        sent = []
+        adaptor = SimpleNamespace(
+            _process=SimpleNamespace(poll=lambda: None),
+            _write_fd=1,
+            _send=lambda *data: sent.append(data),
+        )
+        facet = _SubprocessTkFacet(adaptor, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            icon = Path(tmp) / "icon.png"
+            icon.write_bytes(b"png")
+            facet.set_icon(icon)
+            self.assertEqual([(IpcCommand.SET_ICON, str(icon.absolute()))], sent)
+
+    def test_set_icon_missing_file_raises_in_parent(self):
+        from types import SimpleNamespace
+        from mininterface._tk_interface.subprocess_adaptor import _SubprocessTkFacet
+
+        facet = _SubprocessTkFacet(SimpleNamespace(), None)
+        with self.assertRaises(FileNotFoundError):
+            facet.set_icon("/nonexistent/icon.png")
+
     def test_parent_clear_output_resets_history_without_child(self):
         adaptor = self._adaptor()
         adaptor._record_output("old text\n")
