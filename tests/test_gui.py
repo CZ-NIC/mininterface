@@ -80,7 +80,7 @@ class TestGuiWidgets(unittest.TestCase):
         import tkinter
         tkinter._default_root = None
 
-    def _render(self, raw_form, title="Form"):
+    def _render(self, raw_form, title="Form", submit=True):
         """Send a form through the same path the real child uses and realise the
         widgets. Returns the adaptor."""
         ad = self.adaptor
@@ -92,7 +92,7 @@ class TestGuiWidgets(unittest.TestCase):
         for t in flatten(form):
             t._facet = ad.facet
         ad._setup_form_facet(form)
-        ad._build_form(form, title, True)
+        ad._build_form(form, title, submit)
         ad.update_idletasks()
         ad.update()
         return ad
@@ -123,6 +123,40 @@ class TestGuiWidgets(unittest.TestCase):
         ad = self._render({"choice": SelectTag("b", options=["a", "b", "c"])})
         self.assertEqual(3, len(self._of_class("TRadiobutton")))
         self.assertEqual({"choice": "b"}, ad.form.get())
+
+    def test_single_select_hides_submit_button_but_keeps_enter(self):
+        """A lone single-choice SelectTag hides the Ok button while Enter still submits."""
+        from mininterface._lib.ipc_command import IpcCommand
+
+        ad = self._render({"choice": SelectTag("b", options=["a", "b", "c"])})
+        self.assertIsNone(ad.form.button)
+        self.assertEqual(0, len(self._of_class("TButton")))
+        self.assertIn("<Return>", ad._event_bindings)
+
+        ad._event_bindings["<Return>"](None)
+        self.assertEqual((IpcCommand.RESULT, ["b"]), ad._ipc_result)
+
+    def test_submit_button_shown_for_other_forms_and_multi_select(self):
+        """Non-select forms, multi-field forms, multiple=True, and custom submit labels keep the button."""
+        cases = [
+            ({"name": Tag("Alice")}, True),
+            ({"name": Tag("Alice"), "choice": SelectTag("b", options=["a", "b", "c"])}, True),
+            ({"choice": SelectTag(["a"], options=["a", "b", "c"], multiple=True)}, True),
+            ({"choice": SelectTag("b", options=["a", "b", "c"])}, "Confirm"),
+        ]
+        for raw_form, submit in cases:
+            with self.subTest(keys=list(raw_form), submit=submit):
+                ad = self._render(raw_form, submit=submit)
+                self.assertIsNotNone(ad.form.button)
+                self.assertEqual(1, len(self._of_class("TButton")))
+                self.assertIn("<Return>", ad._event_bindings)
+
+    def test_submit_false_hides_button_and_disables_enter(self):
+        """submit=False creates no submit button and binds no Enter shortcut."""
+        ad = self._render({"name": Tag("Alice")}, submit=False)
+        self.assertIsNone(ad.form.button)
+        self.assertEqual(0, len(self._of_class("TButton")))
+        self.assertNotIn("<Return>", ad._event_bindings)
 
     def test_title_is_shown_in_header(self):
         """The form title appears in the in-window header label."""
