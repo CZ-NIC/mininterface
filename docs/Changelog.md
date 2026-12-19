@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* enh (gui): Ctrl+C copies the text of alert and confirm dialogs to the clipboard
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
 
 ## 1.4.1 (2026-12-17)
