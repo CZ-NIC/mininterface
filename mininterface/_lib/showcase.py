@@ -97,5 +97,31 @@ def showcase(case: int):
         print("Output", m.env)
     elif case == 2:
         m = run([Subcommand1, Subcommand2, SubcommandPlaceholder], **kw)
+    elif case == 3:
+        tour()
     else:
         print("Unknown showcase")
+
+
+def tour():
+    """A guided tour of every dialog, one after another in a single window.
+
+    Step 6 (m.tqdm) is left out until the progress bar lands on main, see issue #50.
+    """
+    with run(title="Showcase") as m:
+        m.alert("Welcome to the mininterface showcase!")
+        name = m.ask("What is your name?")
+        liked = m.confirm("Do you like it so far?")
+        answer = m.select(["Yes", "No", "Not sure"], title="Do you enjoy the showcase?", default="Yes")
+        details = m.form(
+            {
+                "Number": 42,
+                "Choice": SelectTag(options=("one", "two", "three"), val="one"),
+                "Checkbox": False,
+            }
+        )
+        m.alert(
+            f"Thanks {name}! Quiz answer: {answer}; liked it so far: {liked}; "
+            f"form: {details}"
+        )
+

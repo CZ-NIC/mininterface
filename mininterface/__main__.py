@@ -26,7 +26,7 @@ See the full docs at: https://cz-nic.github.io/mininterface/
 """
 
 
-Showcase_Type = Literal[1, 2]
+Showcase_Type = Literal[1, 2, 3]
 
 
 # NOTE in the future, allow only some classes (here, the dialog clases) have the shared args
@@ -142,6 +142,7 @@ class Showcase:
     """Prints various form just to show what's possible.
     Choose the interface by MININTERFACE_INTERFACE=...
     Ex. MININTERFACE_INTERFACE=tui mininterface showcase 2
+    Use 3 for a guided tour of every dialog, one after another in a single window.
     """
 
     showcase: Positional[Showcase_Type] = 1
