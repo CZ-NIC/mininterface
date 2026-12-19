@@ -136,6 +136,18 @@ class TestGuiWidgets(unittest.TestCase):
         ad.update_idletasks()
         self.assertIn("hello from program", ad.text_widget.get("1.0", "end"))
 
+    def test_ctrl_c_copies_dialog_message(self):
+        ad = self.adaptor
+        ad._clear_dialog()
+        ad._build_buttons("Copy this message", [("Yes", True), ("No", False)])
+        ad.update_idletasks()
+        self.assertNotEqual("", ad.bind("<Control-c>"))
+        ad._copy_dialog_text("Copy this message")
+        ad.update()
+        self.assertEqual("Copy this message", ad.clipboard_get())
+        ad._clear_dialog()
+        self.assertEqual("", ad.bind("<Control-c>"))
+
     def test_cancel_keeps_window_alive_for_next_dialog(self):
         """A plain Esc cancel must NOT destroy the persistent window: the worker's
         CANCEL post-processing leaves the root alive so the next dialog reuses it.

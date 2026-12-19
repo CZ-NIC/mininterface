@@ -175,6 +175,8 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         """
         label = Label(self.frame, text=text)
         label.pack(pady=10)
+        message = text
+        self._bind_event("<Control-c>", lambda _: self._copy_dialog_text(message))
         b_focused = None
 
         for i, (text, value) in enumerate(buttons):
@@ -189,6 +191,18 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
             if not b_focused:
                 raise ValueError("Don't know what to timeout")
             TkTimeout(timeout, self, b_focused)
+
+    def _copy_dialog_text(self, message: str):
+        self.clipboard_clear()
+        self.clipboard_append(message)
+        self.update()  # keep the clipboard content after the dialog closes
+        popup = getattr(self, "_copied_popup", None)
+        if popup is None or not popup.winfo_exists():
+            popup = Label(self.frame, text="Copied to clipboard")
+            popup.pack(pady=5)
+            self._copied_popup = popup
+            self.after(1000, lambda: popup.winfo_exists() and popup.destroy())
+        return "break"
 
     def buttons(self, text: str, buttons: list[tuple[str, Any]], focused: int = 1, *, timeout: int = 0):
         self._build_buttons(text, buttons, focused, timeout=timeout)
