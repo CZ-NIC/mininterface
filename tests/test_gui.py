@@ -136,13 +136,68 @@ class TestGuiWidgets(unittest.TestCase):
         ad._event_bindings["<Return>"](None)
         self.assertEqual((IpcCommand.RESULT, ["b"]), ad._ipc_result)
 
+    def test_single_select_click_submits(self):
+        """Clicking a radio or its row label on a lone single-choice SelectTag submits."""
+        from mininterface._lib.ipc_command import IpcCommand
+
+        ad = self._render({"choice": SelectTag("b", options=["a", "b", "c"])})
+        ad._submitted.clear()
+        ad._ipc_result = (IpcCommand.CANCEL,)
+        radios = self._of_class("TRadiobutton")
+        radios[2].invoke()
+        self.assertTrue(ad._submitted.is_set())
+        self.assertEqual((IpcCommand.RESULT, ["c"]), ad._ipc_result)
+
+        ad = self._render({"choice": SelectTag("b", options=["a", "b", "c"])})
+        ad._submitted.clear()
+        ad._ipc_result = (IpcCommand.CANCEL,)
+        row_label = next(w for w in self._of_class("TLabel") if w.cget("text").strip() == "a")
+        row_label.event_generate("<Button-1>")
+        ad.update()
+        self.assertTrue(ad._submitted.is_set())
+        self.assertEqual((IpcCommand.RESULT, ["a"]), ad._ipc_result)
+
+    def test_select_click_does_not_submit_when_button_kept_or_disabled(self):
+        """Radio/label clicks only select (no auto-submit) when Ok is kept, submit=False, or on_change is set."""
+        from mininterface._lib.ipc_command import IpcCommand
+        from mininterface._lib.subprocess_child_base import set_proxies_active
+
+        cases = [
+            ({"name": Tag("Alice"), "choice": SelectTag("b", options=["a", "b", "c"])}, True),
+            ({"choice": SelectTag("b", options=["a", "b", "c"])}, "Confirm"),
+            ({"choice": SelectTag("b", options=["a", "b", "c"])}, False),
+            ({"choice": SelectTag("b", options=["a", "b", "c"], on_change=lambda _: None)}, True),
+        ]
+        set_proxies_active(False)
+        try:
+            for raw_form, submit in cases:
+                with self.subTest(keys=list(raw_form), submit=submit):
+                    ad = self._render(raw_form, submit=submit)
+                    ad._submitted.clear()
+                    ad._ipc_result = (IpcCommand.CANCEL,)
+
+                    self._of_class("TRadiobutton")[2].invoke()
+                    self.assertFalse(ad._submitted.is_set())
+                    self.assertEqual((IpcCommand.CANCEL,), ad._ipc_result)
+                    self.assertEqual("c", ad.form.get()["choice"])
+
+                    row_label = next(w for w in self._of_class("TLabel") if w.cget("text").strip() == "a")
+                    row_label.event_generate("<Button-1>")
+                    ad.update()
+                    self.assertFalse(ad._submitted.is_set())
+                    self.assertEqual((IpcCommand.CANCEL,), ad._ipc_result)
+                    self.assertEqual("a", ad.form.get()["choice"])
+        finally:
+            set_proxies_active(True)
+
     def test_submit_button_shown_for_other_forms_and_multi_select(self):
-        """Non-select forms, multi-field forms, multiple=True, and custom submit labels keep the button."""
+        """Non-select forms, multi-field forms, multiple=True, custom submit labels, and on_change keep the button."""
         cases = [
             ({"name": Tag("Alice")}, True),
             ({"name": Tag("Alice"), "choice": SelectTag("b", options=["a", "b", "c"])}, True),
             ({"choice": SelectTag(["a"], options=["a", "b", "c"], multiple=True)}, True),
             ({"choice": SelectTag("b", options=["a", "b", "c"])}, "Confirm"),
+            ({"choice": SelectTag("b", options=["a", "b", "c"], on_change=lambda _: None)}, True),
         ]
         for raw_form, submit in cases:
             with self.subTest(keys=list(raw_form), submit=submit):

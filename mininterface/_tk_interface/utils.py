@@ -144,7 +144,12 @@ def _set_true(variable: Variable, tag: Tag):
     return _
 
 
-def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
+def is_single_select(tags: list[Tag]) -> bool:
+    """True when the form contains only a single single-choice SelectTag."""
+    return len(tags) == 1 and isinstance(tags[0], SelectTag) and not tags[0].multiple
+
+
+def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict, submit_on_click: bool = False):
     def replace_variable(variable):
         """On form submit, tkinter_form will return the output of this variable."""
         if widget.winfo_manager() == "grid":
@@ -166,6 +171,7 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
         return None  # Allow event propagation for other handlers
 
     fform = list(flatten(form))
+    single_select = is_single_select(fform)
     for tag, field_form in zip(fform, flatten(nested_widgets)):
         tag: Tag
         field_form: FieldForm
@@ -194,7 +200,9 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
         match tag:
             case SelectTag():
                 grid_info = widget.grid_info()
-                wrapper = SelectInputWrapper(master, tag, grid_info, widget, adaptor, len(fform) == 1)
+                wrapper = SelectInputWrapper(
+                    master, tag, grid_info, widget, adaptor, single=single_select, submit_on_click=submit_on_click
+                )
                 select_tag = True
                 variable = wrapper.variable_wrapper
                 # since tkinter variables do not allow objects,

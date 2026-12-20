@@ -18,9 +18,9 @@ from .._lib.form_dict import TagDict, tagdict_to_widgetdict
 from .._mininterface.adaptor import BackendAdaptor
 from .._mininterface.mixin import RichUiAdaptor
 from ..settings import GuiSettings
-from ..tag import SelectTag, Tag
+from ..tag import Tag
 from .facet import TkFacet
-from .utils import recursive_set_focus, replace_widgets
+from .utils import is_single_select, recursive_set_focus, replace_widgets
 from .timeout import TkTimeout
 
 
@@ -121,14 +121,10 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         if title:
             self.facet.set_title(title)
 
-        # Hide the default Ok button for a lone single-choice SelectTag (Enter still submits).
+        # Hide the default Ok button for a lone single-choice SelectTag (option click or Enter submits),
+        # unless on_change is attached so live callbacks can run before the user confirms.
         tags = list(flatten(form))
-        hide_submit = (
-            submit is True
-            and len(tags) == 1
-            and isinstance(tags[0], SelectTag)
-            and not tags[0].multiple
-        )
+        hide_submit = submit is True and is_single_select(tags) and not tags[0].on_change
 
         self.form = Form(
             self.frame,
@@ -140,7 +136,7 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         self.form.pack()
 
         # Add radio etc.
-        replace_widgets(self, self.form.fields, form)
+        replace_widgets(self, self.form.fields, form, submit_on_click=hide_submit)
 
         # Set the submit and exit settings
         if self.form.button:
