@@ -1,5 +1,5 @@
 from pathlib import Path
-from tempfile import NamedTemporaryFile, gettempdir
+from tempfile import NamedTemporaryFile, TemporaryDirectory, gettempdir
 from typing import Optional
 from mininterface.tag import PathTag
 from shared import TestAbstract
@@ -7,11 +7,15 @@ from shared import TestAbstract
 
 class TestPathTag(TestAbstract):
     def test_init_dir(self):
-        self.assertEqual(Path("/tmp"), PathTag("/tmp")._get_init_dir())
-        self.assertEqual(Path("/tmp"), PathTag(["/tmp"])._get_init_dir())
-        self.assertEqual(Path("/var/log"), PathTag(["/var/log/", "/tmp"])._get_init_dir())
-        self.assertEqual(Path("/var/log"), PathTag(["/var/log", "/tmp"])._get_init_dir())
-        self.assertEqual(Path("/var/log"), PathTag(["/var/log/syslog", "/tmp"])._get_init_dir())
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp, "log")
+            log.mkdir()
+            (log / "syslog").touch()
+            self.assertEqual(Path(tmp), PathTag(tmp)._get_init_dir())
+            self.assertEqual(Path(tmp), PathTag([tmp])._get_init_dir())
+            self.assertEqual(log, PathTag([f"{log}/", tmp])._get_init_dir())
+            self.assertEqual(log, PathTag([str(log), tmp])._get_init_dir())
+            self.assertEqual(log, PathTag([str(log / "syslog"), tmp])._get_init_dir())
 
     def test_types(self):
         # a directory that exists on every system (/tmp does not on Windows)
