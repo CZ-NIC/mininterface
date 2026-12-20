@@ -1,7 +1,9 @@
 name: tests
-on: [push]
+on: [push, pull_request]
 jobs:
   windows:
+    # own-branch PRs already ran on push; pull_request only matters for forks
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -14,6 +16,8 @@ jobs:
       - run: python -m mininterface --help
 
   build:
+    # own-branch PRs already ran on push; pull_request only matters for forks
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     strategy:
       matrix:
