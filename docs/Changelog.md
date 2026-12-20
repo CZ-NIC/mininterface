@@ -2,6 +2,7 @@
 
 ## Unreleased
 * enh (gui): hide the submit button and submit on click when a single-choice `SelectTag` is the only element in the form
+* enh (GUI): Enter on a radio option that is not selected selects it; a second Enter submits the form (#38)
 * feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
 

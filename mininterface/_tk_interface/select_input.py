@@ -176,6 +176,7 @@ class SelectInputWrapper:
                 # The default tkinter behaviour is that Tab iterates over all radio buttons
                 # which does not make sense.
             rb.bind("<FocusIn>", lambda _, rb=rb, buttons=buttons: self.change_takefocus(rb, buttons), add="+")
+            rb.bind("<Return>", lambda _, val=choice_label: self._radio_enter_handler(val), add="+")
             rb.grid(row=i, column=1, sticky="w")
             buttons.append(rb)
 
@@ -230,6 +231,13 @@ class SelectInputWrapper:
             # as this might trigger on_change action (not caused by the user)
             var.set(val)
             
+    def _radio_enter_handler(self, choice_label: str):
+        """Enter on a radio that is not selected selects it; Enter on the selected one submits the form."""
+        if self.variable.get() != choice_label:
+            self.variable.set(choice_label)
+            return "break"  # do not let the window-wide Enter submit the form yet
+        return None
+
     def _enter_handler(self, event=None):
         current_value = self.variable.get()
         

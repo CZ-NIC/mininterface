@@ -225,6 +225,32 @@ class TestGuiWidgets(unittest.TestCase):
         ad.update_idletasks()
         self.assertIn("hello from program", ad.text_widget.get("1.0", "end"))
 
+    def test_enter_on_unselected_radio_selects_before_submitting(self):
+        """Enter on a radio that is not selected only selects it; a second
+        Enter (now on the selected radio) submits the form."""
+        from mininterface._lib.ipc_command import IpcCommand
+
+        ad = self._render({"name": Tag("x"), "choice": SelectTag(options=["one", "two", "three"])})
+        radios = self._of_class("TRadiobutton")
+        self.assertEqual(3, len(radios))
+        ad._ipc_result = None
+
+        # Key events go to the focused widget, so the window must be shown.
+        ad.deiconify()
+        ad.update()
+        ad.focus_force()
+        radios[0].focus_force()
+        ad.update()
+
+        radios[0].event_generate("<Return>")
+        ad.update()
+        self.assertEqual({"name": "x", "choice": "one"}, ad.form.get())
+        self.assertIsNone(ad._ipc_result, "the first Enter must not submit the form")
+
+        radios[0].event_generate("<Return>")
+        ad.update()
+        self.assertEqual((IpcCommand.RESULT, ["x", "one"]), ad._ipc_result)
+
     def test_cancel_keeps_window_alive_for_next_dialog(self):
         """A plain Esc cancel must NOT destroy the persistent window: the worker's
         CANCEL post-processing leaves the root alive so the next dialog reuses it.
