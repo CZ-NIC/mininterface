@@ -4,7 +4,10 @@ Independent of Tk (variant B): the parent never imports tkinter nor builds
 widgets — it only ships forms over the pipe and lets the child render them.
 Widgetisation, layout rendering and submit handling all happen in the child.
 """
+from pathlib import Path
+
 from ..facet import Facet
+from .._lib.ipc_command import IpcCommand
 from ..settings import GuiSettings
 from ..tag import Tag
 from .._lib.subprocess_base import SubprocessAdaptorBase
@@ -31,6 +34,14 @@ class _SubprocessTkFacet(Facet):
 
     def set_title(self, title: str):
         self._title = title
+
+    def set_icon(self, path: str | Path):
+        # The existence check runs here, in the user's process, so a missing
+        # file raises immediately instead of crashing the child.
+        super().set_icon(path)
+        self.adaptor._send_if_alive(IpcCommand.SET_ICON, str(self._icon))
+        # No child yet (or it died): subprocess_base re-sends the remembered
+        # path right after SETTINGS when a child (re)spawns.
 
     def _layout(self, elements):
         self._raw_layout.extend(elements)

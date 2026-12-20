@@ -18,3 +18,4 @@ class IpcCommand(Enum):
     OUTPUT = "output"            # parent → child: live print() text to stream
     CLEAR_OUTPUT = "clear_output"  # parent → child: clear the streamed-output widget
     SETTINGS = "settings"        # parent → child: the UI settings (sent once after spawn)
+    SET_ICON = "set_icon"        # parent → child: path of the window icon (facet.set_icon)

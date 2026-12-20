@@ -841,6 +841,86 @@ class TestWorkerLoopDispatch(_AdaptorHarness):
                        handlers={'CLEAR_OUTPUT': lambda: cleared.append(True), 'on_eof': lambda: None})
         self.assertEqual([True], cleared)
 
+    def test_set_icon_reaches_the_handler(self):
+        from mininterface._lib.ipc_command import IpcCommand
+        got = []
+        self._run_loop((IpcCommand.SET_ICON, "/tmp/icon.png"),
+                       handlers={'SET_ICON': got.append, 'on_eof': lambda: None})
+        self.assertEqual(["/tmp/icon.png"], got)
+
+    def test_set_icon_ignored_without_handler(self):
+        # The Textual child has no window icon: SET_ICON must not crash it.
+        from mininterface._lib.ipc_command import IpcCommand
+        self._run_loop((IpcCommand.SET_ICON, "/tmp/icon.png"),
+                       handlers={'on_eof': lambda: None})
+
+    def test_parent_set_icon_sends_absolute_path(self):
+        import tempfile
+        from types import SimpleNamespace
+        from mininterface._lib.ipc_command import IpcCommand
+        from mininterface._tk_interface.subprocess_adaptor import _SubprocessTkFacet
+
+        sent = []
+        adaptor = SimpleNamespace(_send_if_alive=lambda *data: sent.append(data))
+        facet = _SubprocessTkFacet(adaptor, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            icon = Path(tmp) / "icon.png"
+            icon.write_bytes(b"\x89PNG\r\n\x1a\n")
+            facet.set_icon(icon)
+            self.assertEqual([(IpcCommand.SET_ICON, str(icon.absolute()))], sent)
+
+    def test_set_icon_missing_file_raises_in_parent(self):
+        from types import SimpleNamespace
+        from mininterface._tk_interface.subprocess_adaptor import _SubprocessTkFacet
+
+        facet = _SubprocessTkFacet(SimpleNamespace(), None)
+        with self.assertRaises(FileNotFoundError):
+            facet.set_icon("/nonexistent/icon.png")
+
+    def test_set_icon_unsupported_format_raises_in_parent(self):
+        import tempfile
+        from types import SimpleNamespace
+        from mininterface._tk_interface.subprocess_adaptor import _SubprocessTkFacet
+
+        sent = []
+        adaptor = SimpleNamespace(_send_if_alive=lambda *data: sent.append(data))
+        facet = _SubprocessTkFacet(adaptor, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, data in [("icon.jpg", b"\xff\xd8\xff\xe0"),
+                               ("icon.png", b"not an image")]:
+                icon = Path(tmp) / name
+                icon.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    facet.set_icon(icon)
+            gif = Path(tmp) / "icon.gif"
+            gif.write_bytes(b"GIF89a")
+            facet.set_icon(gif)  # GIF magic is accepted
+            self.assertEqual(gif.absolute(), facet._icon)
+
+    def test_ensure_process_resends_icon_after_settings(self):
+        # A respawned child starts icon-less: _ensure_process must re-send
+        # the remembered SET_ICON right after SETTINGS.
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from mininterface._lib import subprocess_base
+        from mininterface._lib.ipc_command import IpcCommand
+
+        adaptor = self._adaptor()
+        del adaptor._ensure_process  # restore the real spawn path
+        adaptor.facet._icon = Path("/tmp/icon.png")
+        sent = []
+        adaptor._send = lambda *data: sent.append(data)
+        fake = SimpleNamespace(poll=lambda: None)
+        with patch.object(subprocess_base, "_spawn_child", return_value=fake):
+            adaptor._ensure_process()
+        self.addCleanup(lambda: [os.close(fd) for fd in
+                                  (adaptor._write_fd, adaptor._read_fd)
+                                  if fd is not None and _safe_open(fd)])
+        adaptor._process = None  # fake child: nothing for _destroy to reap
+        self.assertEqual(IpcCommand.SETTINGS, sent[0][0])
+        self.assertEqual((IpcCommand.SET_ICON, "/tmp/icon.png"), sent[1])
+
     def test_parent_clear_output_resets_history_without_child(self):
         adaptor = self._adaptor()
         adaptor._record_output("old text\n")

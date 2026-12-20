@@ -46,6 +46,7 @@ class Facet(Generic[EnvClass]):
     def __init__(self, adaptor: "BackendAdaptor", env: EnvClass):
         self.adaptor = adaptor
         self._env = env
+        self._icon: Path | None = None
 
     def _fetch_from_adaptor(self, form: TagDict):
         self._form = form
@@ -59,6 +60,36 @@ class Facet(Generic[EnvClass]):
     def set_title(self, text):
         """Set the main heading."""
         print("Title", text)
+
+    def set_icon(self, path: str | Path):
+        """Set the GUI window icon (shown in the title bar and taskbar).
+
+        PNG and GIF files are supported. In interfaces without a window
+        (text, TUI, web, min) the call has no visible effect, but a missing
+        file raises `FileNotFoundError` and a file that is not a PNG or GIF
+        raises `ValueError` in every interface.
+
+        ```python
+        from mininterface import run
+
+        with run(title="Photo tool") as m:
+            m.facet.set_icon("icon.png")
+            m.alert("Hello")
+        ```
+        """
+        icon = Path(path)
+        if not icon.is_file():
+            raise FileNotFoundError(f"Icon file not found: {path}")
+        # Sniff the magic bytes here, in the user's process: an unsupported
+        # or corrupt image would otherwise only fail inside the GUI child,
+        # where the user never sees the exception.
+        with icon.open("rb") as f:
+            header = f.read(8)
+        if not (header.startswith(b"\x89PNG\r\n\x1a\n")
+                or header.startswith((b"GIF87a", b"GIF89a"))):
+            raise ValueError(f"Icon must be a PNG or GIF file: {path}")
+        # Absolute, so a subprocess child (whose cwd may differ) finds it too.
+        self._icon = icon.absolute()
 
     def _layout(self, elements: list[LayoutElement]):
         """Experimental. Input is a list of `LayoutElements`."""
