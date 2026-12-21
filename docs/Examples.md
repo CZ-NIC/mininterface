@@ -1,7 +1,5 @@
 # Examples
 
-The powerful [`m.form`](https://cz-nic.github.io/mininterface/Mininterface/#mininterface.Mininterface.form) dialog method accepts either a dataclass or a dict. Take a look at both.
-
 ## Beginner examples
 
 Save either example as a Python file and run it after installing Mininterface.
@@ -56,6 +54,8 @@ alert(f"{result.value:g} {result.from_unit} = {converted:.6g} {result.to_unit}")
 ```
 
 ![Unit converter form with a value and two unit choices](asset/beginner_unit_converter.avif)
+
+The powerful [`m.form`](https://cz-nic.github.io/mininterface/Mininterface/#mininterface.Mininterface.form) dialog method accepts either a dataclass or a dict. Take a look at both.
 
 ## A complex dataclass
 
