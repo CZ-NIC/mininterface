@@ -63,7 +63,7 @@ $ mininterface select one two
 
 * `mininterface integrate ./program` – install [bash completion](Overview.md#bash-completion) for a program using mininterface
 * `mininterface web ./program.py` – expose a program [to the web](Interfaces.md#webinterface-or-web)
-* `mininterface showcase [1|2]` – display example forms to preview what's possible; see [Showcase](#showcase)
+* `mininterface showcase [1|2|3]` – display example forms to preview what's possible; see [Showcase](#showcase)
 
 ## Showcase
 
@@ -72,4 +72,5 @@ The `showcase` command prints various forms to let you explore what mininterface
 ```bash
 $ mininterface showcase          # showcase 1: a complex form with many field types
 $ MININTERFACE_INTERFACE=tui mininterface showcase 2  # showcase 2: subcommand selection
+$ mininterface showcase 3        # showcase 3: a tour of all dialogs, one after another
 ```
