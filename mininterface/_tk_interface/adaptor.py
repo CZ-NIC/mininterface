@@ -1,6 +1,6 @@
 from types import FunctionType
 import sys
-from tkinter import LEFT, Button, Frame, Label, StringVar, TclError, Text, Tk, Widget
+from tkinter import LEFT, Button, Frame, Label, StringVar, TclError, Text, Tk, Toplevel, Widget
 from typing import TYPE_CHECKING, Any, Callable
 
 try:
@@ -63,7 +63,9 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         self._result = None
         self._event_bindings = {}
         # NOTE: I'd prefer to have shortcuts somewhere ex. in the status bar ad hoc
-        self.shortcuts = set(["F1: Show this help", "Enter: Submit form", "Escape: Cancel"])
+        self.shortcuts = set(
+            ["F1: Show this help", "Enter: Submit form", "Escape: Cancel", "Ctrl+C: Copy dialog text"]
+        )
         self.title(self.interface.title)
         self.bind("<Escape>", lambda _: self._ok(Cancelled))
         self.bind("<F1>", self._show_help)  # Help with Ctrl+H
@@ -176,7 +178,7 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         label = Label(self.frame, text=text)
         label.pack(pady=10)
         message = text
-        self._bind_event("<Control-c>", lambda _: self._copy_dialog_text(message))
+        self._bind_event("<Control-c>", lambda event: self._copy_dialog_text(message, event))
         b_focused = None
 
         for i, (text, value) in enumerate(buttons):
@@ -192,17 +194,75 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
                 raise ValueError("Don't know what to timeout")
             TkTimeout(timeout, self, b_focused)
 
-    def _copy_dialog_text(self, message: str):
+    def _copy_dialog_text(self, message: str, event=None):
+        # The binding sits on the root, so it also fires for widgets inside
+        # the dialog (ex. the output Text). When the event widget holds a
+        # selection, its own class binding has already copied that selection
+        # (class bindings run before the toplevel one), so do not overwrite it
+        # with the whole dialog message.
+        widget = getattr(event, "widget", None)
+        if isinstance(widget, str):
+            try:
+                widget = self.nametowidget(widget)
+            except (KeyError, TclError):
+                widget = None
+        if widget is not None and self._widget_has_selection(widget):
+            return None
         self.clipboard_clear()
         self.clipboard_append(message)
-        self.update()  # keep the clipboard content after the dialog closes
-        popup = getattr(self, "_copied_popup", None)
-        if popup is None or not popup.winfo_exists():
-            popup = Label(self.frame, text="Copied to clipboard")
-            popup.pack(pady=5)
-            self._copied_popup = popup
-            self.after(1000, lambda: popup.winfo_exists() and popup.destroy())
+        self._show_copied_popup()
         return "break"
+
+    @staticmethod
+    def _widget_has_selection(widget) -> bool:
+        """True when a Text/Entry-like widget currently has selected text."""
+        try:
+            return bool(widget.tag_ranges("sel"))  # Text
+        except (AttributeError, TclError):
+            pass
+        try:
+            return bool(widget.selection_present())  # Entry, Spinbox, ttk entry
+        except (AttributeError, TclError):
+            return False
+
+    def _show_copied_popup(self):
+        """Brief "Copied to clipboard" note in its own window, like
+        DateEntryFrame.show_popup, so showing it cannot widen the dialog
+        the way a packed label would. Parented to the dialog frame, hence
+        _clear_dialog destroys it together with the rest of the dialog."""
+        self._destroy_copied_popup()
+        focused = self.focus_get()
+        popup = Toplevel(self.frame)
+        popup.wm_title("")
+        popup.transient(self)
+        Label(popup, text="Copied to clipboard", padx=10, pady=5).pack()
+        popup.update_idletasks()
+        x = self.winfo_rootx() + max(0, (self.winfo_width() - popup.winfo_reqwidth()) // 2)
+        y = self.winfo_rooty() + 10
+        popup.geometry(f"+{max(0, x)}+{max(0, y)}")
+        self._copied_popup = popup
+        self._copied_popup_after = self.after(1000, lambda: self._destroy_copied_popup(popup))
+        # The popup must not steal the keyboard from the dialog buttons.
+        if focused is not None and focused.winfo_exists():
+            focused.focus_set()
+
+    def _destroy_copied_popup(self, popup=None):
+        """Destroy the copied popup. With `popup` given (the timer), only
+        when it is still the current one: a newer popup must not be
+        closed by an older popup's timer."""
+        current = getattr(self, "_copied_popup", None)
+        if popup is not None and current is not popup:
+            return
+        after_id = getattr(self, "_copied_popup_after", None)
+        if after_id is not None:
+            try:
+                self.after_cancel(after_id)
+            except TclError:
+                pass
+            self._copied_popup_after = None
+        self._copied_popup = None
+        if current is not None and current.winfo_exists():
+            current.destroy()
 
     def buttons(self, text: str, buttons: list[tuple[str, Any]], focused: int = 1, *, timeout: int = 0):
         self._build_buttons(text, buttons, focused, timeout=timeout)
