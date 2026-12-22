@@ -124,6 +124,39 @@ class TestGuiWidgets(unittest.TestCase):
         self.assertEqual(3, len(self._of_class("TRadiobutton")))
         self.assertEqual({"choice": "b"}, ad.form.get())
 
+    def test_mnemonics_reach_datetime_secret_and_button(self):
+        """Alt+mnemonic focuses a datetime, a secret and a button field too, not only
+        plain entries, and the button text shows the underlined letter (#40)."""
+        from datetime import datetime
+        from mininterface.tag import DatetimeTag, SecretTag
+
+        def callback():
+            pass
+
+        ad = self._render(
+            {
+                "foo1": DatetimeTag(datetime(2025, 1, 2, 3, 4)),
+                "foo2": Tag(callback),
+                "secret": SecretTag("pw"),
+                "working": Tag("bar"),
+            }
+        )
+        ad.deiconify()
+        ad.update()
+        ad.focus_force()
+
+        def focus_after(shortcut):
+            ad.event_generate(shortcut)
+            ad.update()
+            return ad.focus_get()
+
+        self.assertEqual("Spinbox", focus_after("<Alt-f>").winfo_class())
+        button = focus_after("<Alt-o>")
+        self.assertEqual("Button", button.winfo_class())
+        self.assertEqual(("foo2", 1), (button.cget("text"), button.cget("underline")))
+        self.assertIs(focus_after("<Alt-s>"), next(w for w in _walk(ad) if w.winfo_class() == "Entry"))
+        self.assertEqual("TEntry", focus_after("<Alt-w>").winfo_class())
+
     def test_title_is_shown_in_header(self):
         """The form title appears in the in-window header label."""
         ad = self._render({"x": Tag(1)}, title="My Title")

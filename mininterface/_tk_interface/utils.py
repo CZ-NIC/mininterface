@@ -170,6 +170,8 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
         tag: Tag
         field_form: FieldForm
         label1: Widget = field_form.label
+        label_widget: Widget = label1
+        """ The widget that shows the label and its underlined mnemonic. """
         widget: Widget = field_form.widget
         variable = field_form.variable
         master = widget.master
@@ -230,24 +232,26 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
                 widget.grid_forget()
                 nested_frame = DateEntryFrame(master, adaptor, tag, variable)
                 nested_frame.grid(row=grid_info["row"], column=grid_info["column"], sticky="w")
-                widget = nested_frame.spinbox
+                widget = taking_focus = nested_frame.spinbox
             case SecretTag():
                 grid_info = widget.grid_info()
                 widget.grid_forget()
                 # Create wrapper and store it in the widget list
                 wrapper = SecretEntryWrapper(master, tag, variable, grid_info, adaptor)
-                widget = wrapper.entry
+                widget = taking_focus = wrapper.entry
             case _:
                 match tag._recommend_widget():
                     # Special type: Submit button
                     case SubmitButtonWidget():  # NOTE EXPERIMENTAL
                         variable, widget = create_button(master, replace_variable, tag, label1)
                         widget.config(command=_set_true(variable, tag))
+                        label_widget = taking_focus = widget
                     case FacetButtonWidget():  # NOTE EXPERIMENTAL
                         # Special type: FacetCallback button
                         variable, widget = create_button(
                             master, replace_variable, tag, label1, lambda tag=tag: tag.val(tag._facet)
                         )
+                        label_widget = taking_focus = widget
 
                     case CallbackButtonWidget():
                         # Replace with a callback button
@@ -257,6 +261,7 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
                         variable, widget = create_button(
                             master, replace_variable, tag, label1, lambda tag=tag: inner(tag)
                         )
+                        label_widget = taking_focus = widget
                     case _:
                         grid_info = replace_variable(variable)
                         # Reposition to the grid so that the Tab order is restored.
@@ -296,8 +301,9 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
         # Change label name as the field name might have changed (ex. highlighted by an asterisk)
         # But we cannot change the dict key itself
         # as the user expects the consistency – the original one in the dict.
+        # A button has no label of its own, its text shows the mnemonic instead.
         if label:
-            label1.config(text=label, underline=underline)
+            label_widget.config(text=label, underline=underline)
 
 
 def create_button(master, _fetch, tag: Tag, label1, command=None):
