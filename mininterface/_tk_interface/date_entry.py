@@ -129,8 +129,20 @@ class DateEntryFrame(tk.Frame):
             return time_part.group()
         return False
 
+    def split_fraction(self, value: str) -> tuple[str, str]:
+        """Split the fractional seconds off a full precision value.
+
+        "2025-01-02 03:04:05.821498" -> ("2025-01-02 03:04:05", ".821498")
+        Up/Down works on the whole seconds and the fraction is kept as is.
+        """
+        if self.tag.full_precision and self.tag.time:
+            match = re.search(r"(?<=:\d{2})\.\d+$", value)
+            if match:
+                return value[: match.start()], match.group()
+        return value, ""
+
     def change_date(self, delta):
-        date_str = self.spinbox.get()
+        date_str, fraction = self.split_fraction(self.spinbox.get())
         caret_pos = self.spinbox.index(tk.INSERT)
 
         date = self.find_valid_date()
@@ -152,7 +164,7 @@ class DateEntryFrame(tk.Frame):
         try:
             datetime.strptime(new_value_str, self.datetimeformat)
             self.spinbox.delete(0, tk.END)
-            self.spinbox.insert(0, new_value_str)
+            self.spinbox.insert(0, new_value_str + fraction)
             self.spinbox.icursor(caret_pos)
             if Calendar:
                 self.update_calendar(new_value_str, self.datetimeformat)

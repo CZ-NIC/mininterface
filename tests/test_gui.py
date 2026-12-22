@@ -162,6 +162,40 @@ class TestGuiWidgets(unittest.TestCase):
         ad.update()
         self.assertEqual((IpcCommand.RESULT, ["x", "one"]), ad._ipc_result)
 
+    def _date_entry(self, tag):
+        from mininterface._tk_interface.date_entry import DateEntryFrame
+
+        ad = self._render({"when": tag})
+        return ad, next(w for w in _walk(ad) if isinstance(w, DateEntryFrame))
+
+    def test_date_entry_up_down_keeps_microseconds(self):
+        """Up/Down on a full precision datetime changes the part under the caret
+        and keeps the microseconds (they used to raise ValueError or be ignored)."""
+        from datetime import datetime
+        from mininterface.tag import DatetimeTag
+
+        ad, frame = self._date_entry(DatetimeTag(datetime(2025, 1, 2, 3, 4, 5, 821498), full_precision=True))
+        self.assertEqual("2025-01-02 03:04:05.821498", frame.spinbox.get())
+
+        frame.spinbox.icursor(15)  # minutes
+        frame.increment_value()
+        self.assertEqual("2025-01-02 03:05:05.821498", frame.spinbox.get())
+
+        frame.spinbox.icursor(18)  # seconds
+        frame.decrement_value()
+        self.assertEqual("2025-01-02 03:05:04.821498", frame.spinbox.get())
+        self.assertEqual({"when": "2025-01-02 03:05:04.821498"}, ad.form.get())
+
+    def test_time_entry_up_down_keeps_microseconds(self):
+        """Up/Down on a full precision time no longer drops the microseconds."""
+        from datetime import time
+        from mininterface.tag import DatetimeTag
+
+        _, frame = self._date_entry(DatetimeTag(time(3, 4, 5, 821498), full_precision=True))
+        frame.spinbox.icursor(7)  # seconds
+        frame.increment_value()
+        self.assertEqual("03:04:06.821498", frame.spinbox.get())
+
     def test_cancel_keeps_window_alive_for_next_dialog(self):
         """A plain Esc cancel must NOT destroy the persistent window: the worker's
         CANCEL post-processing leaves the root alive so the next dialog reuses it.

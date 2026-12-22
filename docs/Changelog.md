@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+* fix (GUI): Up/Down in a full precision date or time field no longer fails or loses the microseconds (#31)
 * enh (GUI): Enter on a radio option that is not selected selects it; a second Enter submits the form (#38)
 * feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
