@@ -1,3 +1,5 @@
+import codecs
+import os
 import sys
 import threading
 import time
@@ -79,33 +81,39 @@ def input_timeout(prompt: str, timeout: int = 0, exit_on_keypress: bool = False)
 
         else:
             fd = sys.stdin.fileno()
+            # Read the descriptor directly. `sys.stdin.read(1)` would move a whole pasted line
+            # into Python's buffer, where `select` cannot see it.
+            decoder = codecs.getincrementaldecoder(sys.stdin.encoding or "utf-8")(sys.stdin.errors or "strict")
             old_settings = termios.tcgetattr(fd)
             tty.setcbreak(fd)
             try:
                 while True:
-                    rlist, _, _ = select.select([sys.stdin], [], [], 0.1)
+                    rlist, _, _ = select.select([fd], [], [], 0.1)
                     if rlist:
-                        char = sys.stdin.read(1)
-                        if char == "\n":
-                            print()  # newline at Enter
-                            return "".join(inp)
-                        elif char == "\x03":  # Ctrl+C
-                            raise Cancelled
-                        elif char == "\x1b":  # Escape
-                            raise Cancelled
-                        elif char == "\x7f":  # Backspace
-                            if inp:
-                                inp.pop()
-                                print("\b \b", end="", flush=True)
-                            continue
-                        else:
-                            inp.append(char)
-                            print(char, end="", flush=True)
+                        data = os.read(fd, 1024)
+                        if not data:
+                            raise EOFError
+                        for char in decoder.decode(data):
+                            if char in ("\n", "\r"):
+                                print()  # newline at Enter
+                                return "".join(inp)
+                            elif char == "\x03":  # Ctrl+C
+                                raise Cancelled
+                            elif char == "\x1b":  # Escape
+                                raise Cancelled
+                            elif char == "\x7f":  # Backspace
+                                if inp:
+                                    inp.pop()
+                                    print("\b \b", end="", flush=True)
+                                continue
+                            else:
+                                inp.append(char)
+                                print(char, end="", flush=True)
 
-                        input_started.set()
-                        if exit_on_keypress:
-                            print()  # newline immediately
-                            return "".join(inp)
+                            input_started.set()
+                            if exit_on_keypress:
+                                print()  # newline immediately
+                                return "".join(inp)
 
                     if timeout_running and (time.time() - start_time >= timeout) and not input_started.is_set():
                         input_started.set()
