@@ -136,6 +136,103 @@ class TestGuiWidgets(unittest.TestCase):
         ad.update_idletasks()
         self.assertIn("hello from program", ad.text_widget.get("1.0", "end"))
 
+    def test_ctrl_c_copies_dialog_message(self):
+        """A real <Control-c> delivered to the focused button copies the
+        whole dialog message, shows the copied popup as a Toplevel (so the
+        dialog does not widen), keeps focus on the button, and the binding
+        is removed when the dialog clears. The F1 help lists the shortcut."""
+        ad = self.adaptor
+        ad._clear_dialog()
+        ad._build_buttons("Copy this message", [("Yes", True), ("No", False)])
+        ad.deiconify()
+        ad.update()
+        self.assertNotEqual("", ad.bind("<Control-c>"))
+        self.assertIn("Ctrl+C: Copy dialog text", ad.shortcuts)
+
+        button = self._of_class("Button")[0]
+        button.focus_force()
+        ad.update()
+        self.assertEqual(str(button), str(ad.focus_get()))
+        width_before = ad.frame.winfo_reqwidth()
+        ad.clipboard_clear()
+        ad.clipboard_append("sentinel")
+        ad.update()
+
+        button.event_generate("<Control-c>")
+        ad.update()
+        self.assertEqual("Copy this message", ad.clipboard_get())
+        popup = ad._copied_popup
+        self.assertIsNotNone(popup)
+        self.assertTrue(popup.winfo_exists())
+        self.assertEqual("Toplevel", popup.winfo_class())
+        self.assertEqual(width_before, ad.frame.winfo_reqwidth())
+        self.assertEqual(str(button), str(ad.focus_get()))
+
+        # Pressing it again replaces the popup instead of stacking another.
+        button.event_generate("<Control-c>")
+        ad.update()
+        self.assertFalse(popup.winfo_exists())
+        self.assertTrue(ad._copied_popup.winfo_exists())
+        popup = ad._copied_popup
+
+        ad._clear_dialog()
+        ad.update()
+        self.assertEqual("", ad.bind("<Control-c>"))
+        self.assertFalse(popup.winfo_exists())
+
+    def test_ctrl_c_keeps_entry_selection(self):
+        """Ctrl+C with a selection in an Entry copies the selection, not
+        the dialog message: the root binding must not overwrite it."""
+        from tkinter import Entry
+
+        ad = self.adaptor
+        ad._clear_dialog()
+        ad._build_buttons("Dialog message", [("Yes", True), ("No", False)])
+        entry = Entry(ad.frame)
+        entry.pack()
+        entry.insert(0, "selected text")
+        entry.selection_range(0, 8)
+        ad.deiconify()
+        ad.update()
+        entry.focus_force()
+        ad.update()
+        ad.clipboard_clear()
+        ad.clipboard_append("sentinel")
+        ad.update()
+
+        entry.event_generate("<Control-c>")
+        ad.update()
+        self.assertEqual("selected", ad.clipboard_get())
+        popup = getattr(ad, "_copied_popup", None)
+        self.assertTrue(popup is None or not popup.winfo_exists())
+        ad._clear_dialog()
+
+    def test_ctrl_c_keeps_text_selection(self):
+        """Same for a Text widget (ex. the output area): a selection there
+        wins over copying the whole dialog message."""
+        from tkinter import Text
+
+        ad = self.adaptor
+        ad._clear_dialog()
+        ad._build_buttons("Dialog message", [("Yes", True), ("No", False)])
+        text = Text(ad.frame)
+        text.pack()
+        text.insert("1.0", "selected text")
+        text.tag_add("sel", "1.0", "1.8")
+        ad.deiconify()
+        ad.update()
+        text.focus_force()
+        ad.update()
+        ad.clipboard_clear()
+        ad.clipboard_append("sentinel")
+        ad.update()
+
+        text.event_generate("<Control-c>")
+        ad.update()
+        self.assertEqual("selected", ad.clipboard_get())
+        popup = getattr(ad, "_copied_popup", None)
+        self.assertTrue(popup is None or not popup.winfo_exists())
+        ad._clear_dialog()
     def test_enter_on_unselected_radio_selects_before_submitting(self):
         """Enter on a radio that is not selected only selects it; a second
         Enter (now on the selected radio) submits the form."""
