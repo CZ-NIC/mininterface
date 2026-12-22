@@ -1,3 +1,8 @@
+from dataclasses import dataclass
+from typing import Annotated
+
+from tyro.conf import Positional
+
 from mininterface import Mininterface, Tag
 from mininterface._lib.form_dict import TagDict, dataclass_to_tagdict
 from mininterface._lib.run import run
@@ -13,7 +18,7 @@ from configs import (
 from shared import TestAbstract, runm, MISSING
 
 
-from pathlib import Path, PosixPath
+from pathlib import Path
 
 
 class TestAnnotated(TestAbstract):
@@ -43,14 +48,30 @@ class TestAnnotated(TestAbstract):
         # self.assertEqual(list[Path], d["files7"].annotation)
         # self.assertEqual(list[Path], d["files8"].annotation)
 
+    def test_save_as_positional(self):
+        @dataclass
+        class Env:
+            file1: Positional[Path]
+            file2: Positional[Path]
+            output: Annotated[Positional[Path], PathTag(save_as=True, default_extension=".xlsx")] = Path("report.xlsx")
+
+        for extra, expected in [([], "report.xlsx"), (["other.xlsx"], "other.xlsx")]:
+            m = run(Env, args=["a.xlsx", "b.xlsx", *extra], interface=Mininterface)
+            self.assertEqual(m.env.output, Path(expected))
+            tag = dataclass_to_tagdict(m.env)[""]["output"]
+            self.assertIsInstance(tag, PathTag)
+            self.assertTrue(tag.save_as)
+            self.assertEqual(tag.default_extension, ".xlsx")
+            self.assertEqual(tag.val, Path(expected))
+
     def test_positional(self):
         # all arguments passed well, positional, positional with default and required flag
         m = runm(AnnotatedClass3, args=["1", "True", "False", "--foo2", "--foo3", "/tmp"])
-        self.assertEqual(AnnotatedClass3(foo1=1, foo2=[], foo3=[PosixPath("/tmp")], foo4=[True, False]), m.env)
+        self.assertEqual(AnnotatedClass3(foo1=1, foo2=[], foo3=[Path("/tmp")], foo4=[True, False]), m.env)
 
         # positional but defaulted argument not mentioned
         self.assertEqual(
-            AnnotatedClass3(foo1=1, foo2=[], foo3=[PosixPath("/tmp")], foo4=[]),
+            AnnotatedClass3(foo1=1, foo2=[], foo3=[Path("/tmp")], foo4=[]),
             runm(AnnotatedClass3, args=["1", "--foo2", "--foo3", "/tmp"]).env,
         )
 
@@ -77,7 +98,7 @@ class TestAnnotated(TestAbstract):
                         "foo4": Tag(val=[], description="raises error", annotation=list[bool], label="foo4"),
                     }
                 },
-                {"": {"foo3": [PosixPath("/tmp")]}},
+                {"": {"foo3": [Path("/tmp")]}},
             )
         ):
             runm(AnnotatedClass3, args=["1", "--foo2", "--foo3"])
@@ -120,7 +141,7 @@ class TestAnnotated(TestAbstract):
                         "foo4": Tag(val=[], description="raises error", annotation=list[bool], label="foo4"),
                     }
                 },
-                {"": {"foo1": 1, "foo2": [], "foo3": [PosixPath("/tmp")]}},
+                {"": {"foo1": 1, "foo2": [], "foo3": [Path("/tmp")]}},
             )
         ):
 

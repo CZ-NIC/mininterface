@@ -1,6 +1,6 @@
 from pathlib import Path
 from tkinter import Button, Entry, TclError, Variable, Widget, Spinbox
-from tkinter.filedialog import askopenfilename, askopenfilenames, askdirectory
+from tkinter.filedialog import askopenfilename, askopenfilenames, askdirectory, asksaveasfilename
 from tkinter.ttk import Checkbutton, Combobox, Radiobutton
 
 from typing import TYPE_CHECKING
@@ -72,10 +72,25 @@ def choose_file_handler(variable: Variable, tag: PathTag):
     """Handler for file/directory selection on PathTag"""
 
     def _(*_):
-        initialdir = str(tag._get_init_dir())
+        if tag.save_as:
+            current = Path(variable.get() or ".")
+            directory = current.is_dir()
+            kwargs = {
+                "title": "Save As",
+                "initialdir": str((current if directory else current.parent).absolute()),
+                "confirmoverwrite": True,
+            }
+            if not directory:
+                kwargs["initialfile"] = current.name
+            if tag.default_extension:
+                kwargs["defaultextension"] = tag.default_extension
+            selected_file = asksaveasfilename(**kwargs)
+            if selected_file:
+                variable.set(selected_file)
 
         # Check whether this is a directory selection
-        if tag.is_dir:
+        elif tag.is_dir:
+            initialdir = str(tag._get_init_dir())
             # Directory selection using askdirectory
             # NOTE this should support multiple dirs
             kwargs = {"title": "Select Directory", "initialdir": initialdir}
@@ -91,6 +106,7 @@ def choose_file_handler(variable: Variable, tag: PathTag):
             else:
                 variable.set(selected_dir)
         else:
+            initialdir = str(tag._get_init_dir())
             # File selection
             # NOTE this should support single dir selection too
             if tag.multiple:
