@@ -4,6 +4,7 @@
 * enh (GUI): Enter on a radio option that is not selected selects it; a second Enter submits the form (#38)
 * feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
+* Add a Tk Save As dialog with an optional default extension for `PathTag(save_as=True)`.
 
 ## 1.4.1 (2026-12-17)
 * fix: Windows support for the GUI (Tk) and TUI (Textual) interfaces, broken since 1.3.0; the text interface uses a plain menu on Windows

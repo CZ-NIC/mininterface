@@ -36,6 +36,25 @@ class PathTag(Tag[Path | list[Path] | TagValue]):
     ```
 
     ![File picker](asset/file_picker.avif)
+
+    To choose an output file in the Tk GUI, annotate a single path:
+
+    ```python
+    from dataclasses import dataclass
+    from pathlib import Path
+    from typing import Annotated
+    from tyro.conf import Positional
+    from mininterface.tag import PathTag
+
+    @dataclass
+    class Env:
+        output: Annotated[Positional[Path], PathTag(save_as=True, default_extension=".xlsx")] = Path("report.xlsx")
+    ```
+
+    Leave `multiple`, `is_dir`, `exist` and `is_file` unset to allow a new file.
+    The dialog asks before replacing an existing file. Choosing a path does
+    not write anything. Your application handles saving and any overwrite
+    checks for paths typed directly into the form or passed on the CLI.
     """
 
     multiple: Optional[bool] = None
@@ -49,6 +68,12 @@ class PathTag(Tag[Path | list[Path] | TagValue]):
 
     is_file: Optional[bool] = None
     """ If True, validates that the selected path is a file """
+
+    save_as: bool = False
+    """Open a Save As dialog allowing a new or existing file."""
+
+    default_extension: Optional[str] = None
+    """Default file extension for the Save As dialog, including the dot (e.g. .xlsx)."""
 
     def __hash__(self):
         return super().__hash__()
@@ -77,6 +102,11 @@ class PathTag(Tag[Path | list[Path] | TagValue]):
                     self.multiple = True
                     break
 
+        if self.save_as and (self.multiple or self.is_dir or self.exist or self.is_file):
+            raise ValueError("save_as cannot be combined with multiple, is_dir, exist or is_file set to True")
+        if self.default_extension is not None and not self.save_as:
+            raise ValueError("default_extension requires save_as=True")
+
     def _validate(self, value):
         """Validate the path value based on exist and is_dir attributes"""
 
@@ -101,6 +131,9 @@ class PathTag(Tag[Path | list[Path] | TagValue]):
 
             if self.exist and not path.exists():
                 raise ValueError(f"Path does not exist: {path}")
+
+            if self.save_as and path.is_dir():
+                raise ValueError(f"Cannot save a file to a directory path: {path}")
 
             if self.is_dir and self.is_file:
                 raise ValueError(f"Path cannot be both a file and a directory: {path}")
