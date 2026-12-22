@@ -138,6 +138,34 @@ class TestInputTimeoutPty(unittest.TestCase):
         with patch("sys.stdin", self.stdin), patch("sys.stdout", self.out):
             return input_timeout(prompt, **kw)
 
+    def _read_pasted(self, *chunks: bytes) -> str:
+        """Send each chunk in a single write, like a paste, and return the submitted line."""
+        done = threading.Event()
+
+        def paste():
+            # after the prompt is up: tty.setcbreak flushes type-ahead
+            time.sleep(0.2)
+            for chunk in chunks:
+                os.write(self.master, chunk)
+                time.sleep(0.15)
+            # If the reader stalls, send single keystrokes until it returns, so the test does not hang.
+            if done.wait(1.5):
+                return
+            while not done.is_set():
+                os.write(self.master, b".")
+                time.sleep(0.05)
+
+        t = threading.Thread(target=paste, daemon=True)
+        t.start()
+        self.threads.append(t)
+        start = time.time()
+        try:
+            result = self._read()
+        finally:
+            done.set()
+        self.assertLess(time.time() - start, 1.0, "the pasted line stalled until other keys arrived")
+        return result
+
     def test_typed_line_with_backspace(self):
         """Characters are echoed, backspace erases the last one, Enter returns."""
         self._type("ab\x7fc\n")
@@ -193,42 +221,19 @@ class TestInputTimeoutPty(unittest.TestCase):
             self._read()
         self.assertEqual(before, termios.tcgetattr(self.stdin.fileno()))
 
-    @unittest.expectedFailure
     def test_pasted_line_is_read_at_once(self):
-        """BUG: pasting a whole line into a prompt stalls until more keys are pressed.
+        """A paste delivers the whole line in one chunk. It is submitted right away,
+        without waiting for further keys."""
+        self.assertEqual("xyz", self._read_pasted(b"xyz\n"))
 
-        input_timeout polls the *file descriptor* with select() but reads through the
-        buffered `sys.stdin.read(1)`. A paste delivers "xyz\\n" in one chunk; the first
-        read(1) pulls all of it into the TextIOWrapper buffer and returns "x", then
-        select() reports the fd empty and the loop waits forever – only further
-        keystrokes release the buffered characters one by one.
-        (The same applies to fast typists or a terminal sending a burst.)"""
-        # all at once, like a paste (after the prompt is up: tty.setcbreak flushes type-ahead)
-        paste = threading.Timer(0.2, lambda: os.write(self.master, b"xyz\n"))
-        paste.start()
-        self.threads.append(paste)
-        # If the bug is present, unblock the reader with single keystrokes (each one
-        # wakes select() and releases one buffered char), so the test does not hang.
-        done = threading.Event()
+    def test_pasted_backspace_is_applied(self):
+        """Control characters work inside a chunk too."""
+        self.assertEqual("ac", self._read_pasted(b"ab\x7fc\n"))
 
-        def rescue():
-            if done.wait(1.7):
-                return
-            while not done.is_set():
-                os.write(self.master, b".")
-                time.sleep(0.05)
-
-        t = threading.Thread(target=rescue, daemon=True)
-        t.start()
-        self.threads.append(t)
-        try:
-            start = time.time()
-            result = self._read()
-            elapsed = time.time() - start
-        finally:
-            done.set()
-        self.assertEqual("xyz", result)
-        self.assertLess(elapsed, 1.0, "the pasted line stalled until other keys arrived")
+    def test_multibyte_character_split_between_reads(self):
+        """A character whose bytes arrive separately is decoded once it is complete."""
+        first, second = "\u010d".encode()
+        self.assertEqual("a\u010d", self._read_pasted(b"a" + bytes([first]), bytes([second]) + b"\n"))
 
 
 class TestInputTimeoutFallback(unittest.TestCase):

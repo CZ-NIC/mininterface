@@ -3,6 +3,7 @@
 ## Unreleased
 * enh (GUI): Enter on a radio option that is not selected selects it; a second Enter submits the form (#38)
 * feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
+* fix (text): a line pasted into a prompt is submitted at once instead of waiting for more keys (#67)
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
 
 ## 1.4.1 (2026-12-17)
