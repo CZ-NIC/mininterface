@@ -748,12 +748,9 @@ class TestTextFacet(unittest.TestCase):
 class TestReplInterface(unittest.TestCase):
     @unittest.expectedFailure
     def test_repl_interface_works(self):
-        """BUG: ReplInterface is broken twice over.
-        1. It cannot be instantiated: it lacks the `_adaptor: TextAdaptor` annotation,
-           so `Mininterface.__init__` hits `KeyError: '_adaptor'`.
-        2. Even then its `__getattr__` would never start the REPL: it is only consulted
-           for names normal lookup does NOT find, so the real `ask`/`form`… bypass it
-           and `breakpoint()` is never reached.
+        """BUG: ReplInterface never starts the REPL: its `__getattr__` is only consulted
+        for names normal lookup does NOT find, so the real `ask`/`form`… bypass it and
+        `breakpoint()` is never reached.
         The class is not reachable from the public API (dead code)."""
         with terminal("x"):
             m = ReplInterface(settings=TextSettings(plain_menu=True))

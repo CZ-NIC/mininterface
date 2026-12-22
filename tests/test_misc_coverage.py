@@ -81,13 +81,8 @@ class TestGetInterface(unittest.TestCase):
 
         self.assertIs(Custom, type(interfaces.get_interface(Custom)))
 
-    @unittest.expectedFailure
     def test_plain_subclass_is_accepted(self):
-        """BUG: a subclass that does not re-declare `_adaptor: ...` cannot be instantiated.
-        `Mininterface.__init__` reads `type(self).__annotations__["_adaptor"]`, which only
-        holds the subclass's *own* annotations (Python ≥ 3.10) → KeyError: '_adaptor'.
-        Any `class My(Mininterface): def alert(...)` override crashes; the same bug makes
-        ReplInterface unusable. Resolving the annotation through the MRO would fix it."""
+        """A subclass need not re-declare `_adaptor: ...`: the annotation is inherited."""
 
         class Custom(Mininterface):
             pass

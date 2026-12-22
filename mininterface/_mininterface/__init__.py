@@ -1,3 +1,4 @@
+import inspect
 import logging
 from dataclasses import dataclass, is_dataclass
 from enum import Enum
@@ -84,8 +85,14 @@ class Mininterface(Generic[EnvClass]):
         # NOTE docs that
         # m = run([Env, Env2]) -> .env will be the chosen one.
 
-        # NOTE In Python3.14, type(self).__annotations__ will work.
-        self._adaptor = type(self).__annotations__["_adaptor"](self, settings)
+        # A class's own annotations do not include the inherited ones: take the `_adaptor`
+        # of the nearest class that declares it, so a plain subclass works too.
+        # (Skip string forward references such as RichUiMixin's.)
+        for cl in type(self).__mro__:
+            adaptor = inspect.get_annotations(cl).get("_adaptor")
+            if isinstance(adaptor, type):
+                break
+        self._adaptor = adaptor(self, settings)
 
     def __enter__(self) -> "Self":
         """Usage within the with statement makes the program to attempt for the following benefits:
