@@ -12,6 +12,11 @@ from pathlib import Path
 
 
 class TestConversion(TestAbstract):
+    def test_validator_can_transform_raw_input(self):
+        tag = Tag(1, validation=lambda t: (True, 7) if t.val == "auto" else True)
+        self.assertTrue(tag.update("auto"))
+        self.assertEqual(7, tag.val)
+
 
     def test_tagdict_resolve(self):
         self.assertEqual({"one": 1}, tagdict_resolve({"one": 1}))

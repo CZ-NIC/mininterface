@@ -652,6 +652,192 @@ class TestForm(GuiE2E):
 
 
 class TestValidation(GuiE2E):
+    def _numeric_env(self, calls):
+        from mininterface import Tag
+
+        @dataclass
+        class NumericEnv:
+            number: Annotated[
+                int, Tag(validation=lambda t: calls.append(t.val) or t.val < 10)
+            ] = 1
+            decimal: Annotated[
+                float, Tag(validation=lambda t: calls.append(t.val) or t.val >= 0)
+            ] = 1.25
+
+        return NumericEnv()
+
+    def test_native_numeric_live_validation_rejects_invalid_text(self):
+        calls = []
+        env = self._numeric_env(calls)
+
+        def scenario():
+            c = self.call(lambda: self.m.form(env))
+            self.wait_dialog()
+            for values in (("abc", "abc"), ("-", "-"), ("", ""), ("2.5", "1.2.3")):
+                for index, value in enumerate(values):
+
+                    def leave():
+                        entry = self.entries()[index]
+                        self.type_into(entry, value)
+                        self.assertEqual(value, entry.get())
+                        entry.event_generate("<FocusOut>", when="now")
+                        tag = list(flatten(self.ad.facet._form))[index]
+                        self.assertIn("Type must be", tag._error_text)
+                        self.assertEqual((1, 1.25)[index], tag.val)
+
+                    self.ui(leave)
+                    if c.done:
+                        c.result()
+                self.assertEqual([], calls)
+                self.assertEqual((1, 1.25), (env.number, env.decimal))
+
+            def invalid_range():
+                for entry, value in zip(self.entries(), ("10", "-1.5")):
+                    self.type_into(entry, value)
+                    entry.event_generate("<FocusOut>", when="now")
+                self.assertTrue(
+                    all(t._error_text for t in flatten(self.ad.facet._form))
+                )
+
+            self.ui(invalid_range)
+            self.assertEqual([10, -1.5], calls)
+            self.assertEqual((int, float), tuple(map(type, calls)))
+            self.assertEqual((1, 1.25), (env.number, env.decimal))
+
+            def correct():
+                for entry, value in zip(self.entries(), ("4", "2.5")):
+                    self.type_into(entry, value)
+                    entry.event_generate("<FocusOut>", when="now")
+                self.submit()
+
+            self.ui(correct)
+            self.assertIs(env, c.result())
+
+        self.run_scenario(scenario)
+        self.assertEqual((4, 2.5), (env.number, env.decimal))
+        self.assertEqual((int, float), tuple(map(type, vars(env).values())))
+        self.assertTrue(all(type(v) in (int, float) for v in calls))
+
+    def test_native_numeric_submit_retries_with_validators(self):
+        calls = []
+        env = self._numeric_env(calls)
+
+        def scenario():
+            c = self.call(lambda: self.m.form(env))
+            self.wait_dialog()
+            for values, enter in (
+                (("-", "abc"), False),
+                (("2.5", "1.2.3"), True),
+                (("", ""), False),
+            ):
+
+                def bad():
+                    for entry, value in zip(self.entries(), values):
+                        self.type_into(entry, value)
+                        self.assertEqual(value, entry.get())
+                    if enter:
+                        self.key("Return")
+                    else:
+                        self.submit()
+
+                self.ui(bad)
+                if c.done:
+                    c.result()
+                self.wait_dialog()
+                labels = self.ui(self.labels_text)
+                self.assertTrue(
+                    any("Type must be int" in str(label) for label in labels)
+                )
+                self.assertTrue(
+                    any("Type must be float" in str(label) for label in labels)
+                )
+                self.assertEqual([], calls)
+                self.assertEqual((1, 1.25), (env.number, env.decimal))
+                self.assertEqual(
+                    [1, 1.25],
+                    [t.val for t in flatten(self.m._adaptor.facet._form)],
+                )
+                self.assertEqual(
+                    ["1", "1.25"], self.ui(lambda: [e.get() for e in self.entries()])
+                )
+
+            def good():
+                for entry, value in zip(self.entries(), ("-4", "3.14")):
+                    self.type_into(entry, value)
+                self.key("Return")
+
+            self.ui(good)
+            self.assertIs(env, c.result())
+
+        self.run_scenario(scenario)
+        self.assertEqual((-4, 3.14), (env.number, env.decimal))
+        self.assertEqual((int, float), tuple(map(type, vars(env).values())))
+        self.assertEqual([-4, 3.14], calls)
+
+    def test_optional_numeric_validation_accepts_none_and_typed_values(self):
+        from mininterface import Tag
+
+        seen = []
+        form = {
+            "number": Tag(
+                1,
+                annotation=int | None,
+                validation=lambda t: seen.append(t.val) or t.val is None or t.val < 10,
+            ),
+            "decimal": Tag(
+                1.25,
+                annotation=float | None,
+                validation=lambda t: seen.append(t.val) or t.val is None or t.val >= 0,
+            ),
+        }
+
+        def act():
+            for entry, value in zip(self.entries(), ("3", "1.5")):
+                self.type_into(entry, value)
+                entry.event_generate("<FocusOut>", when="now")
+            for entry in self.entries():
+                self.type_into(entry, "")
+                entry.event_generate("<FocusOut>", when="now")
+            self.submit()
+
+        self.assertEqual(
+            {"number": None, "decimal": None},
+            self.dialog(lambda: self.m.form(form), act),
+        )
+        self.assertEqual([3, 1.5], seen[:2])
+        self.assertEqual((int, float), tuple(map(type, seen[:2])))
+        self.assertGreaterEqual(len(seen), 4)
+        self.assertTrue(all(value is None for value in seen[2:]))
+
+    def test_numeric_validator_can_transform_valid_input(self):
+        from mininterface import Tag
+
+        def act():
+            self.type_into(self.entries()[0], "4")
+            self.submit()
+
+        result = self.dialog(
+            lambda: self.m.form(
+                {"number": Tag(1, validation=lambda t: (True, t.val + 1))}
+            ),
+            act,
+        )
+        self.assertEqual({"number": 5}, result)
+
+    def test_numeric_validator_programming_error_propagates(self):
+        from mininterface import Tag
+
+        def broken(tag):
+            self.assertIs(type(tag.val), int)
+            raise TypeError("validator bug")
+
+        def act():
+            self.type_into(self.entries()[0], "4")
+            self.submit()
+
+        with self.assertRaisesRegex(TypeError, "validator bug"):
+            self.dialog(lambda: self.m.form({"number": Tag(1, validation=broken)}), act)
+
     def test_invalid_value_resends_form_with_error_marker(self):
         """A value failing the parent's validation re-opens the form with the field
         marked by an asterisk; fixing it then submits."""

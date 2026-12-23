@@ -41,7 +41,7 @@ def _make_child_adaptor_class():
     """Return _ChildTkAdaptor (deferred import to keep tkinter_form out of module load)."""
     from tkinter import END
     from .adaptor import TkAdaptor
-    from .utils import widgets_to_dict
+    from .utils import _TEXT_ENTRY_ANNOTATIONS, widgets_to_dict
 
     class _ChildTkAdaptor(TkAdaptor):
         """Persistent Tk adaptor living in the child process.
@@ -144,11 +144,21 @@ def _make_child_adaptor_class():
             for pos, new_val in updates:
                 if not (0 <= pos < len(tags)):
                     continue
-                tags[pos].val = new_val
-                tags[pos]._last_ui_val = new_val  # prevent re-triggering on the same value
+                tag = tags[pos]
+                tag.val = new_val
+                tag._last_ui_val = new_val  # prevent re-triggering on the same value
                 if pos < len(field_forms):
                     try:
-                        field_forms[pos].variable.set(new_val)
+                        variable = field_forms[pos].variable
+                        if tag.annotation in _TEXT_ENTRY_ANNOTATIONS and isinstance(
+                            variable, tkinter.StringVar
+                        ):
+                            # Match the entry's textual representation, including
+                            # empty values for optional fields.
+                            variable.set(str(tag._get_ui_val()))
+                            tag._last_ui_val = variable.get()
+                        else:
+                            variable.set(new_val)
                     except Exception:
                         pass
             if title:
@@ -167,8 +177,8 @@ def _make_child_adaptor_class():
             for widget in self.frame.winfo_children():
                 if widget not in [self.text_widget, self.label_frame, self.label]:
                     widget.destroy()
-            for key in self._event_bindings:
-                self.unbind(key)
+            for key, funcid in self._event_bindings.items():
+                self.unbind(key, funcid)
             self._event_bindings.clear()
             self._result = None
 

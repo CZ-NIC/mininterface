@@ -109,7 +109,10 @@ class BackendAdaptor(ABC):
         return True
 
     def _try_submit(self, vals: ValsType):
-        return Tag._submit_values(vals) and self.submit_done()
+        return Tag._submit_values(vals, self._update_tag) and self.submit_done()
+
+    def _update_tag(self, tag: Tag, ui_value):
+        return tag.update(ui_value)
 
     def _destroy(self):
         """This interface will not be used any more.
