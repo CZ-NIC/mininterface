@@ -176,12 +176,22 @@ class SelectInputWrapper:
                 lab.bind("<Leave>", lambda _, labs=labs: [lab.config(background=bg) for lab in labs])
                 labs.append(lab)
 
+        # Number keys on a focused radio select the option of that number
+        for number, button in enumerate(buttons[:9], 1):
+            for rb in buttons:
+                rb.bind(f"<Key-{number}>", lambda _, button=button: self._select_radio(button))
+        adaptor.shortcuts.add("1-9: Select the n-th option of the focused choice")
+
         if not self.set_default_label() and buttons:
             # allow Tab entry (that we disabled on button creation) even if no radio in group is checked
             buttons[0].configure(takefocus=1)
 
         if not taken:
             self.taking_focus = buttons[0]
+
+    def _select_radio(self, rb: Radiobutton):
+        rb.focus_set()
+        self.variable.set(rb.cget("value"))
 
     def set_default_label(self):
         if k := self.tag._get_selected_key():

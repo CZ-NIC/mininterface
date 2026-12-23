@@ -162,6 +162,27 @@ class TestGuiWidgets(unittest.TestCase):
         ad.update()
         self.assertEqual((IpcCommand.RESULT, ["x", "one"]), ad._ipc_result)
 
+    def test_number_key_selects_the_nth_radio(self):
+        """Pressing 2 on a focused radio group selects its second option."""
+        ad = self._render({"choice": SelectTag(options=["one", "two", "three"])})
+        radios = self._of_class("TRadiobutton")
+
+        ad.deiconify()
+        ad.update()
+        ad.focus_force()
+        radios[0].focus_force()
+        ad.update()
+
+        radios[0].event_generate("<Key-2>")
+        ad.update()
+        self.assertEqual({"choice": "two"}, ad.form.get())
+        self.assertEqual(radios[1], ad.focus_get())
+
+        # a number with no option does nothing
+        radios[1].event_generate("<Key-7>")
+        ad.update()
+        self.assertEqual({"choice": "two"}, ad.form.get())
+
     def test_cancel_keeps_window_alive_for_next_dialog(self):
         """A plain Esc cancel must NOT destroy the persistent window: the worker's
         CANCEL post-processing leaves the root alive so the next dialog reuses it.
