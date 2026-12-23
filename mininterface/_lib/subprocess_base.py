@@ -411,7 +411,7 @@ class SubprocessAdaptorBase(BackendAdaptor):
             result = True
             self._in_live_callback = True  # refuse nested dialogs (see _guard_reentrancy)
             try:
-                tag.update(new_val)
+                self._update_tag(tag, new_val)
                 result = True if tag._error_text is None else tag._error_text
             finally:
                 self._in_live_callback = False
@@ -423,7 +423,7 @@ class SubprocessAdaptorBase(BackendAdaptor):
         if callback_type == "on_change" and 0 <= tag_pos < len(tags):
             tag = tags[tag_pos]
             new = extra[0] if extra else None
-            tag.update(self._resolve_select_labels([tag], [new])[0])
+            self._update_tag(tag, self._resolve_select_labels([tag], [new])[0])
             try:
                 if tag.on_change:
                     self._in_live_callback = True  # refuse nested dialogs (see _guard_reentrancy)

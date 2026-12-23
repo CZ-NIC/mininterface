@@ -13,12 +13,14 @@ except ImportError:
     raise DependencyRequired("basic")
 
 from ..exceptions import Cancelled, InterfaceNotAvailable
+from .._lib.auxiliary import flatten
 from .._lib.form_dict import TagDict, tagdict_to_widgetdict
 from .._mininterface.adaptor import BackendAdaptor
 from .._mininterface.mixin import RichUiAdaptor
 from ..settings import GuiSettings
 from ..tag import Tag
 from .facet import TkFacet
+from .subprocess_adaptor import _update_entry_tag
 from .utils import recursive_set_focus, replace_widgets
 from .timeout import TkTimeout
 
@@ -28,6 +30,7 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
 
     facet: TkFacet
     settings: GuiSettings
+    _update_tag = staticmethod(_update_entry_tag)
 
     _instance = None
     """ singleton """
@@ -161,7 +164,7 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         return self.mainloop(lambda: self.validate(form, title, submit))
 
     def validate(self, form: TagDict, title: str, submit) -> TagDict:
-        if not Tag._submit(form, self.form.get()) or not self.submit_done():
+        if not self._try_submit(zip(flatten(form), flatten(self.form.get()))):
             return self.run_dialog(form, title, submit)
         return form
 
@@ -195,8 +198,9 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
         return self.mainloop()
 
     def _bind_event(self, event, handler):
-        self._event_bindings[event] = handler
-        self.bind(event, handler)
+        if event in self._event_bindings:
+            self.unbind(event, self._event_bindings[event])
+        self._event_bindings[event] = self.bind(event, handler)
 
     def _refresh_size(self):
         """Autoshow scrollbars."""
@@ -245,8 +249,8 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
             widget: Widget
             if widget not in [self.text_widget, self.label_frame, self.label]:
                 widget.destroy()
-        for key in self._event_bindings:
-            self.unbind(key)
+        for key, funcid in self._event_bindings.items():
+            self.unbind(key, funcid)
         self._event_bindings.clear()
         self._result = None
         self.geometry("")  # resize the window so that it does not end up large
@@ -263,4 +267,4 @@ class TkAdaptor(Tk, RichUiAdaptor, BackendAdaptor):
                 widget.focus_set()
             return "break"
 
-        self.bind(shortcut, _)
+        self._bind_event(shortcut, _)

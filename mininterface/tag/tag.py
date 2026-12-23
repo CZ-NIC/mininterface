@@ -543,11 +543,11 @@ class Tag(Generic[TagValue]):
     def _run_callable(self):
         return self.val()
 
-    def _on_change_trigger(self, ui_val):
+    def _on_change_trigger(self, ui_val, update=None):
         """Trigger on_change only if the value has changed and if the validation succeeds."""
         if self._last_ui_val != ui_val:
             # NOTE we should refresh the Widget when update fails; see facet comment
-            if self.update(ui_val) and self.on_change:
+            if (update or self.update)(ui_val) and self.on_change:
                 self.on_change(self)
             self._last_ui_val = ui_val
 
@@ -878,6 +878,11 @@ class Tag(Generic[TagValue]):
         Returns: bool
             Whether the value was succesfully changed or whether the revision is needed.
         """
+        return self._update_ui_value(ui_value)
+
+    def _update_ui_value(
+        self, ui_value: UiValue | str, *, check_type: bool = False
+    ) -> bool:
         self.remove_error_text()
         out_value = ui_value  # The proposed value, with fixed type.
 
@@ -964,6 +969,10 @@ class Tag(Generic[TagValue]):
 
         # User and type validation check
         try:
+            # UIs with a dedicated typed entry can reject an unconvertible value
+            # before calling a validator that expects the field's Python type.
+            if check_type and not self._is_right_instance(out_value):
+                raise ValueError(f"Type must be {self._repr_annotation()}!")
             self.val = self._validate(out_value)  # checks succeeded, confirm the value
         except ValueError as e:
             self.set_error_text(str(e))
@@ -1011,14 +1020,21 @@ class Tag(Generic[TagValue]):
         #     return self.val
 
     @staticmethod
-    def _submit_values(updater: ValsType) -> bool:
+    def _submit_values(updater: ValsType, update_tag=None) -> bool:
         """Returns whether the form is alright or whether we should revise it.
         Input is tuple of the Tags and their new values from the UI.
         """
         # Why list? We need all the Tag values be updated from the UI.
         # If the revision is needed, the UI fetches the values from the Tag.
         # We need the keep the values so that the user does not have to re-write them.
-        return all(list(tag.update(ui_value) for tag, ui_value in updater))
+        return all(
+            list(
+                update_tag(tag, ui_value)
+                if update_tag is not None
+                else tag.update(ui_value)
+                for tag, ui_value in updater
+            )
+        )
 
     @staticmethod
     def _submit(fd: "TagDict", ui: dict):

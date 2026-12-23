@@ -1,7 +1,18 @@
 from pathlib import Path
-from tkinter import Button, Entry, TclError, Variable, Widget, Spinbox
-from tkinter.filedialog import askopenfilename, askopenfilenames, askdirectory
-from tkinter.ttk import Checkbutton, Combobox, Radiobutton
+from tkinter import (
+    BooleanVar,
+    Button,
+    Entry,
+    Spinbox,
+    StringVar,
+    TclError,
+    Variable,
+    Widget,
+)
+from tkinter.filedialog import askdirectory, askopenfilename, askopenfilenames
+from tkinter.ttk import Checkbutton, Combobox
+from tkinter.ttk import Entry as TtkEntry
+from tkinter.ttk import Radiobutton
 
 from typing import TYPE_CHECKING
 
@@ -25,11 +36,15 @@ from ..tag.secret_tag import SecretTag
 from .select_input import SelectInputWrapper, VariableAnyWrapper
 from .date_entry import DateEntryFrame
 from .secret_entry import SecretEntryWrapper
+from .subprocess_adaptor import _update_entry_tag
 
 from .external_fix import __create_widgets_monkeypatched
 
 if TYPE_CHECKING:
     from mininterface._tk_interface.adaptor import TkAdaptor
+
+
+_TEXT_ENTRY_ANNOTATIONS = (str, int, float, str | None, int | None, float | None)
 
 
 def recursive_set_focus(widget: Widget):
@@ -125,7 +140,14 @@ def on_change_handler(variable: Variable | VariableAnyWrapper, tag: Tag):
 
     def _(*_):
         try:
-            return tag._on_change_trigger(variable.get())
+            tag._on_change_trigger(
+                variable.get(), lambda value: _update_entry_tag(tag, value)
+            )
+            if tag.annotation in _TEXT_ENTRY_ANNOTATIONS and isinstance(
+                variable, StringVar
+            ):
+                # An on_change callback can update the live entry.
+                tag._last_ui_val = variable.get()
         except TclError:
             # Ex: putting there an empty value to an input entry,
             # self._tk.getdouble(value))
@@ -188,7 +210,10 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
 
         if isinstance(widget, Checkbutton):
             # toggle the Checkbutton by invoking its shortcut
-            taking_focus = lambda v=variable, w=widget: v.set(not v.get()) or w
+
+            def taking_focus(v=variable, w=widget):
+                v.set(not v.get())
+                return w
 
         # We implement some of the types the tkinter_form don't know how to handle
         match tag:
@@ -257,6 +282,33 @@ def replace_widgets(adaptor: "TkAdaptor", nested_widgets, form: TagDict):
                         variable, widget = create_button(
                             master, replace_variable, tag, label1, lambda tag=tag: inner(tag)
                         )
+                    case _ if (
+                        tag.annotation is bool
+                        or tag.annotation in _TEXT_ENTRY_ANNOTATIONS
+                    ):
+                        value = tag._get_ui_val()
+                        if tag.annotation is bool:
+                            variable = BooleanVar(master, value=bool(value))
+                            replacement = Checkbutton(master, variable=variable)
+                        else:
+                            # Keep even incomplete numeric input as text. Tag.update
+                            # converts and validates it when the form is submitted.
+                            variable = StringVar(master, value=str(value))
+                            replacement = TtkEntry(master, textvariable=variable)
+
+                        grid_info = replace_variable(variable)
+                        replacement.grid(**grid_info)
+                        # Keep the original stacking position for Tk's focus traversal.
+                        replacement.lower(widget)
+                        widget.destroy()
+                        field_form.widget = widget = replacement
+                        taking_focus = widget
+                        if isinstance(widget, Checkbutton):
+
+                            def taking_focus(w=widget):
+                                w.invoke()
+                                return w
+
                     case _:
                         grid_info = replace_variable(variable)
                         # Reposition to the grid so that the Tab order is restored.

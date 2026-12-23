@@ -168,6 +168,41 @@ class TestGuiRealProcess(unittest.TestCase):
         )
         self.assertEqual({"even": 4}, res)
 
+    def test_numeric_validator_invalid_text_tab_and_submit_then_fix(self):
+        from dataclasses import dataclass
+        from typing import Annotated
+
+        @dataclass
+        class Env:
+            number: Annotated[int, Tag(validation=lambda t: t.val < 10)] = 1
+            decimal: Annotated[float, Tag(validation=lambda t: t.val >= 0)] = 1.25
+
+        env = Env()
+        pid = self.m._adaptor._process.pid
+
+        def replace(text):
+            self.key("End", "shift+Home", "BackSpace")
+            self.type(text)
+
+        def act():
+            replace("abc")
+            self.key("Tab")
+            replace("1.2.3")
+            self.key("Return")
+            time.sleep(0.5)  # wait for the validation retry
+            self.assertEqual((1, 1.25), (env.number, env.decimal))
+            replace("4")
+            self.key("Tab")
+            replace("2.5")
+            self.key("Return")
+
+        result = self.dialog(lambda: self.m.form(env), act)
+        self.assertIs(result, env)
+        self.assertEqual((4, 2.5), (env.number, env.decimal))
+        self.assertEqual((int, float), tuple(map(type, vars(env).values())))
+        self.assertEqual(pid, self.m._adaptor._process.pid)
+        self.assertIsNone(self.m._adaptor._process.poll())
+
     def test_on_change_update_survives_submit(self):
         """on_change (a lambda — never pickled, it runs in the parent) sets another
         field; the child applies it to its widget, so the submitted form carries it."""

@@ -6,13 +6,29 @@ Widgetisation, layout rendering and submit handling all happen in the child.
 """
 from ..facet import Facet
 from ..settings import GuiSettings
-from ..tag import Tag
+from ..tag import DatetimeTag, PathTag, SecretTag, SelectTag, Tag
 from .._lib.subprocess_base import SubprocessAdaptorBase
 
 _CHILD_CMD = (
     "from mininterface._tk_interface.subprocess_child import run_child_main;"
     "run_child_main({read_fd},{write_fd})"
 )
+
+
+def _update_entry_tag(tag: Tag, ui_value):
+    """Reject unconvertible input before a native numeric entry's validators.
+
+    Shared by the Tk child and its parent, with no dependency on tkinter here.
+    Special widgets and custom Tag.update implementations retain their own rules.
+    """
+    if (
+        isinstance(ui_value, str)
+        and tag.annotation in (int, float, int | None, float | None)
+        and not isinstance(tag, (DatetimeTag, PathTag, SecretTag, SelectTag))
+        and type(tag).update is Tag.update
+    ):
+        return tag._update_ui_value(ui_value, check_type=True)
+    return tag.update(ui_value)
 
 
 class _SubprocessTkFacet(Facet):
@@ -49,6 +65,7 @@ class TkSubprocessAdaptor(SubprocessAdaptorBase):
     facet: _SubprocessTkFacet
     settings: GuiSettings
     _CHILD_CMD = _CHILD_CMD
+    _update_tag = staticmethod(_update_entry_tag)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
