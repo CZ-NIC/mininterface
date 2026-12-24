@@ -52,11 +52,21 @@ class SetVar(set):
 
 class SelectInputWrapper:
 
-    def __init__(self, master, tag: SelectTag, grid_info, widget: Widget, adaptor: "TkAdaptor", single=False):
+    def __init__(
+        self,
+        master,
+        tag: SelectTag,
+        grid_info,
+        widget: Widget,
+        adaptor: "TkAdaptor",
+        single=False,
+        submit_on_click=False,
+    ):
         """
 
         Args:
             single: True if this is the single option in the dialog
+            submit_on_click: True when clicking a radio option or its label should submit the form
         """
         # Replace with radio buttons
         self.tag = tag
@@ -89,7 +99,7 @@ class SelectInputWrapper:
                     tag.label = "Choose"
                 self.widget = self.combobox()
             else:
-                self.radio(bg)
+                self.radio(bg, submit_on_click=submit_on_click)
 
         # if radio_select_on_focus is True, we want to ignore the first FocusIn event
         nested_frame.after(200, self.end_init_phase)
@@ -129,7 +139,7 @@ class SelectInputWrapper:
                 taken = True
                 self.taking_focus = button  # NOTE should be better, to the first one
 
-    def radio(self, bg):
+    def radio(self, bg, submit_on_click=False):
         # NOTE I would like Home/End, PgUp/Down, search by typing support
         options = self.options
         tag = self.tag
@@ -138,6 +148,11 @@ class SelectInputWrapper:
         buttons = []
         taken = False
 
+        def on_label_click(_, ch):
+            self.variable.set(ch)
+            if submit_on_click:
+                adaptor._ok()
+
         for i, (choice_label, choice_val, tip, tupled_key) in enumerate(options):
             is_selected = choice_val == tag.val
             rb = Radiobutton(
@@ -145,6 +160,7 @@ class SelectInputWrapper:
                 text="",
                 variable=self.variable,
                 value=choice_label,
+                command=adaptor._ok if submit_on_click else None,
                 style="Highlight.TRadiobutton" if tip else "",
                 takefocus=is_selected,
             )
@@ -169,7 +185,7 @@ class SelectInputWrapper:
             for i2, col in enumerate(tupled_key):
                 lab = Label(nested_frame, text=col + " " * 5)
                 lab.grid(row=i, column=1 + 1 + i2, sticky="w")
-                lab.bind("<Button-1>", lambda _, v=self.variable, ch=choice_label: v.set(ch))
+                lab.bind("<Button-1>", lambda e, ch=choice_label: on_label_click(e, ch))
                 # highlight whole line on hover
                 lab.bind("<Enter>", lambda _, labs=labs: [lab.config(background="lightblue") for lab in labs])
 
