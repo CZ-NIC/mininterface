@@ -119,16 +119,20 @@ class SubprocessAdaptorBase(BackendAdaptor):
         if len(self._output_history) > cap:
             self._output_history = self._output_history[-cap:]
 
+    def _send_if_alive(self, *data) -> None:
+        """Send to the child if it is running; silently drop otherwise."""
+        if self._process is not None and self._process.poll() is None and self._write_fd is not None:
+            try:
+                self._send(*data)
+            except OSError:
+                pass
+
     def _clear_output(self) -> None:
         """Drop the streamed-output history and tell a live child to empty its
         output widget. Parent-side hook for facet._clear() — in-process that just
         cleared the redirect buffer, but here the child owns the on-screen output."""
         self._output_history = ""
-        if self._process is not None and self._process.poll() is None and self._write_fd is not None:
-            try:
-                self._send(IpcCommand.CLEAR_OUTPUT)
-            except OSError:
-                pass
+        self._send_if_alive(IpcCommand.CLEAR_OUTPUT)
 
     # ------------------------------------------------------------------
     # Process management
@@ -167,6 +171,13 @@ class SubprocessAdaptorBase(BackendAdaptor):
                 self._send(IpcCommand.SETTINGS, self.settings)
             except OSError:
                 pass
+            # A freshly spawned child starts without an icon; re-apply the
+            # one facet.set_icon remembered (the Textual child ignores it).
+            if icon := getattr(self.facet, "_icon", None):
+                try:
+                    self._send(IpcCommand.SET_ICON, str(icon))
+                except OSError:
+                    pass
             # A freshly spawned child has an empty output area. Replay the whole
             # session output so text printed before a window close+reopen survives.
             if self._output_history:

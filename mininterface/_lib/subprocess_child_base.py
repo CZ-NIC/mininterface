@@ -237,6 +237,12 @@ def _ipc_worker_loop(read_fd: int, write_fd: int, handlers: dict) -> None:
             handlers['SETTINGS'](args[0])
             continue
 
+        if command == IpcCommand.SET_ICON:
+            # Only the Tk child has a window icon; other backends ignore it.
+            if handler := handlers.get('SET_ICON'):
+                handler(args[0])
+            continue
+
         try:
             if command == IpcCommand.FORM:
                 handlers['FORM'](write_fd, *args)

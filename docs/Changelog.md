@@ -2,6 +2,7 @@
 
 ## Unreleased
 * enh (GUI): Enter on a radio option that is not selected selects it; a second Enter submits the form (#38)
+* feat: `facet.set_icon(path)` sets the GUI window icon (PNG/GIF); other interfaces ignore it, a missing file raises `FileNotFoundError` everywhere
 * feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
 
