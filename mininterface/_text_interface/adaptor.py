@@ -1,10 +1,14 @@
 import re
+import sys
 import warnings
 
 try:
     # Does not work on Windows (needs termios), we fall back to a plain input() menu then.
     # https://github.com/IngoMeyer441/simple-term-menu/issues/5
-    from simple_term_menu import TerminalMenu
+    if sys.platform == "win32":
+        TerminalMenu = None
+    else:
+        from simple_term_menu import TerminalMenu
 except ImportError:
     TerminalMenu = None
 

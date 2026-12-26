@@ -1,4 +1,5 @@
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Optional
 from mininterface.tag import PathTag
 from shared import TestAbstract
@@ -34,5 +35,7 @@ class TestPathTag(TestAbstract):
         # Still allows none (different syntax with pipe) but checks for file
         p = PathTag(annotation=Path | None, is_file=True)
         self.assertFalse(p.update("/tmp"))
-        self.assertTrue(p.update("/var/log/syslog"))
+        # a file that exists on every system (/var/log/syslog does not, e.g. in containers or on macOS)
+        with NamedTemporaryFile() as f:
+            self.assertTrue(p.update(f.name))
         self.assertIsNone(p._validate(None))

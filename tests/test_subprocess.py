@@ -24,6 +24,71 @@ from mininterface._lib.auxiliary import flatten
 from mininterface._lib.subprocess_base import SubprocessAdaptorBase, _stripped_callback
 
 
+class TestProcess(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows plain menu")
+    def test_windows_menu(self):
+        from unittest.mock import patch
+        from mininterface import Mininterface
+        from mininterface._text_interface.adaptor import TextAdaptor, TerminalMenu
+
+        self.assertIsNone(TerminalMenu)
+        with patch("mininterface._text_interface.adaptor.input_timeout", return_value="2"):
+            self.assertEqual(TextAdaptor(Mininterface(), None)._choose(["a", "b"]), 1)
+
+    def test_dialog_round_trip_and_restart(self):
+        from mininterface import Mininterface
+
+        class EchoAdaptor(SubprocessAdaptorBase):
+            _CHILD_CMD = """
+from mininterface._lib.ipc_command import IpcCommand
+from mininterface._lib.subprocess_child_base import read_msg, send_msg
+reader, writer = {read_fd}, {write_fd}
+assert read_msg(reader)[0] == IpcCommand.SETTINGS
+while (msg := read_msg(reader))[0] != IpcCommand.SHUTDOWN:
+    assert msg[0] == IpcCommand.BUTTONS
+    send_msg(writer, (IpcCommand.RESULT, msg[1]))
+"""
+            def widgetize(self, tag):
+                pass
+
+        adaptor = EchoAdaptor(Mininterface(), None)
+        adaptor.facet._raw_layout = []
+        self.addCleanup(adaptor._destroy)
+        for text in ("Příliš\r\n\x1a" * 20000, "Reopened"):
+            self.assertEqual(adaptor.buttons(text, [("OK", True)]), text)
+            process = adaptor._process
+            adaptor._destroy()
+            self.assertEqual(process.returncode, 0)
+
+    def test_child_inherits_redirected_stderr(self):
+        """A child's traceback must reach the parent's stderr even when it is
+        redirected to a pipe/file (Windows handle_list used to drop it)."""
+        import subprocess
+        import textwrap
+
+        script = textwrap.dedent('''
+            from mininterface import Mininterface
+            from mininterface._lib.subprocess_base import SubprocessAdaptorBase
+
+            class StderrAdaptor(SubprocessAdaptorBase):
+                _CHILD_CMD = """
+            import sys
+            from mininterface._lib.subprocess_child_base import read_msg
+            read_msg({read_fd})
+            sys.stderr.write("child-marker")
+            """
+                def widgetize(self, tag):
+                    pass
+
+            adaptor = StderrAdaptor(Mininterface(), None)
+            adaptor._ensure_process()
+            adaptor._process.wait(10)
+        ''')
+        out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                             timeout=30, cwd=Path(__file__).parent.parent)
+        self.assertIn("child-marker", out.stderr)
+
+
 class Action(Enum):
     NOTIFY = "notify-send"
     SHUTDOWN = "shutdown"

@@ -2,8 +2,6 @@
 
 ## Unreleased
 * fix(cli): identify the unexpected token after `Blank` and `BlankTrue` flags, with conditional advice for positional arguments (#47)
-
-## Unreleased
 * enh (GUI): Enter on a radio option that is not selected selects it; a second Enter submits the form (#38)
 * feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
 * fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)

@@ -1,3 +1,4 @@
+import sys
 from dataclasses import dataclass
 from os import environ
 from pathlib import Path
@@ -25,7 +26,7 @@ See the full docs at: https://cz-nic.github.io/mininterface/
 """
 
 
-Showcase_Type = Literal[1, 2]
+Showcase_Type = Literal[1, 2, 3]
 
 
 # NOTE in the future, allow only some classes (here, the dialog clases) have the shared args
@@ -139,6 +140,7 @@ class Integrate(Command):
 @dataclass
 class Showcase:
     """Prints various form just to show what's possible.
+    1: a complex form, 2: subcommands, 3: a tour of all dialogs (alert, ask, confirm, select, form).
     Choose the interface by MININTERFACE_INTERFACE=...
     Ex. MININTERFACE_INTERFACE=tui mininterface showcase 2
     """
@@ -161,7 +163,20 @@ class Web(Command):
         WebInterface(cmd=self.cmd, port=self.port)
 
 
+def _utf8_stdout():
+    """The dialog result is printed for the calling script. A redirected stdout
+    on Windows uses the ANSI code page (cp1252), which cannot hold ex. 'č' -> UnicodeEncodeError.
+    Write UTF-8 instead (the default since Python 3.15 anyway)."""
+    out = sys.stdout
+    try:
+        if not out.isatty() and out.encoding.replace("-", "").lower() != "utf8":
+            out.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError, OSError):
+        pass
+
+
 def main():
+    _utf8_stdout()
     with run(
         [Alert, Ask, Confirm, Select, Integrate, Showcase, Web],
         prog="Mininterface",
