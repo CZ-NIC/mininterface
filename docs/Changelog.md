@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+* fix(cli): identify the unexpected token after `Blank` and `BlankTrue` flags, with conditional advice for positional arguments (#47)
+
+## Unreleased
+* enh (GUI): Enter on a radio option that is not selected selects it; a second Enter submits the form (#38)
+* feat: `mininterface showcase 3` – a guided tour of all dialogs (alert, ask, confirm, select, form)
+* fix (windows): standalone `mininterface` dialogs no longer crash when the output is redirected and the answer contains non-ASCII characters (ex. `č`)
+
+## 1.4.1 (2026-12-17)
+* fix: Windows support for the GUI (Tk) and TUI (Textual) interfaces, broken since 1.3.0; the text interface uses a plain menu on Windows
+* enh (config): a malformed YAML config file is reported with a clean error naming the file and the position
+
 ## 1.4.0 (2026-06-30)
 * feat: [`mininterface.dialogs`](Dialogs.md#without-run-the-dialogs-shortcut) — static `ask`/`confirm`/`select`/`alert`/`form` without `run()`
 * feat (text): windows support on TextInterface

@@ -25,6 +25,11 @@ class PositionalEnv:
 
 
 @dataclass
+class FlagOnlyEnv:
+    d: Blank[str] = None
+
+
+@dataclass
 class BooleanEnv:
     pos: Positional[str | None] = None
     enabled: BlankTrue = None
@@ -41,12 +46,24 @@ class TestFlag(TestAbstract):
             with self.subTest(args=args):
                 with (
                     self.assertStderr(
-                        contains="positional arguments before", strip_white=True
+                        contains=["Unexpected extra value 'x'.", "If it is a positional argument"],
+                        strip_white=True,
                     ),
                     self.assertRaises(SystemExit) as caught,
                 ):
                     runm(PositionalEnv, args=args)
                 self.assertEqual(caught.exception.code, 2)
+
+    def test_blank_flag_without_positionals_names_extra_value(self):
+        with (
+            self.assertStderr(
+                contains=["Unexpected extra value 'x'.", "If it is a positional argument"],
+                strip_white=True,
+            ),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            runm(FlagOnlyEnv, args=["--d", "start", "x"])
+        self.assertEqual(caught.exception.code, 2)
 
     def test_blank_flag_keeps_unambiguous_positionals(self):
         for args, expected_d, expected_o in (
@@ -68,7 +85,7 @@ class TestFlag(TestAbstract):
 
     def test_blank_true_still_rejects_excess_values(self):
         with (
-            self.assertStderr(contains="Unrecognised value", strip_white=True),
+            self.assertStderr(contains="Unrecognised value 'x'", strip_white=True),
             self.assertRaises(SystemExit),
         ):
             runm(BooleanEnv, args=["--enabled", "False", "x"])
