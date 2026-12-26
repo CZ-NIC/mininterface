@@ -69,7 +69,7 @@ def _assure_blank_or_bool(args):
                 return True
             raise TypeError(_blank_error.format(args[0]))
         case _:
-            raise ValueError(_blank_error.format(args[0]))
+            raise ValueError(_blank_error.format(args[1]))
 
 
 BlankTrue = Annotated[
@@ -282,6 +282,11 @@ def _(
         def instance_from_str(args):
             if not args:
                 return default_val
+            if len(args) > 1:
+                raise ValueError(
+                    f"Unexpected extra value {args[1]!r}. If it is a positional argument, "
+                    "put it before the flag (or after `--`)."
+                )
             val = args[0]
             # NOTE bool is now always in types
             if bool in types:
